@@ -24,11 +24,12 @@
   body {
     margin: 0;
     padding: 0;
+    min-height: 100vh;
     min-height: 100dvh;
     font-family: var(--font-body);
     background-color: #161412;
     color: var(--text-primary);
-    overscroll-behavior-y: none;
+    overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -113,6 +114,10 @@
 
 .font-hand {
   font-family: var(--font-hand);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .pb-safe {

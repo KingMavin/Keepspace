@@ -80,13 +80,13 @@
     radial-gradient(circle at 18% 72%, rgba(56, 189, 248, 0.18), transparent 44%);
 }
 
-/* 4. Comic Zine — Halftone paper, crisp ink borders & offset graphic panels */
+/* 4. Comic Zine — Dual Ben-Day halftone newsprint, crisp ink borders & offset graphic panels */
 [data-theme='comic-hero'] {
   --font-display: 'Plus Jakarta Sans', sans-serif;
-  --bg-primary: #EEF4FF;
-  --bg-elevated: #DCE7FA;
+  --bg-primary: #F4F7FF;
+  --bg-elevated: #FFEFA8;
   --bg-card: #FFFFFF;
-  --polaroid-bg: #FFFFFF;
+  --polaroid-bg: #FFFDF7;
   --text-primary: #0F172A;
   --text-secondary: #334155;
   --accent-primary: #E11D48;
@@ -98,8 +98,11 @@
   --is-dark: 0;
   --heading-weight: 800;
   --heading-tracking: -0.025em;
-  background-image: radial-gradient(rgba(29, 78, 216, 0.12) 1px, transparent 1px);
-  background-size: 14px 14px;
+  background-image:
+    radial-gradient(rgba(29, 78, 216, 0.14) 1.15px, transparent 1.15px),
+    radial-gradient(rgba(225, 29, 72, 0.08) 1px, transparent 1px);
+  background-size: 14px 14px, 14px 14px;
+  background-position: 0 0, 7px 7px;
 }
 
 [data-theme='comic-hero'] .polaroid-frame {
@@ -124,6 +127,9 @@
   --is-dark: 0;
   --heading-weight: 600;
   --heading-tracking: -0.01em;
+  background-image:
+    radial-gradient(circle at 86% 12%, rgba(45, 106, 79, 0.12), transparent 44%),
+    radial-gradient(circle at 12% 84%, rgba(181, 101, 59, 0.09), transparent 42%);
 }
 
 /* 6. Sakura Letter — Soft blush rice paper & petal rose */
@@ -143,6 +149,9 @@
   --is-dark: 0;
   --heading-weight: 500;
   --heading-tracking: -0.01em;
+  background-image:
+    radial-gradient(circle at 84% 14%, rgba(214, 69, 122, 0.11), transparent 46%),
+    radial-gradient(circle at 18% 82%, rgba(240, 143, 177, 0.16), transparent 48%);
 }
 
 .keepsake-card {

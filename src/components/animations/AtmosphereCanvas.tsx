@@ -71,6 +71,10 @@ export const AtmosphereCanvas: React.FC<Props> = ({ theme, enabled }) => {
 
     let raf = 0;
     const render = () => {
+      if (document.visibilityState === 'hidden' || canvas.width === 0 || canvas.height === 0) {
+        raf = requestAnimationFrame(render);
+        return;
+      }
       tick += 1;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -135,22 +139,35 @@ export const AtmosphereCanvas: React.FC<Props> = ({ theme, enabled }) => {
       }
 
       if (theme === 'comic-hero') {
+        // 1. Dynamic Radial Action Speed Lines (top-right corner, 100% copyright-free comic motif)
         ctx.save();
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
-        ctx.lineWidth = 1.2;
         const ox = canvas.width;
-        const oy = 46;
-        [0, 0.25, 0.5, 0.75, 1].forEach((frac) => {
-          const angle = Math.PI * 0.5 + frac * (Math.PI * 0.5);
+        const oy = 40;
+        const pulse = 0.85 + 0.15 * Math.sin(tick * 0.03);
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.13)';
+        ctx.lineWidth = 1.4;
+        for (let ray = 0; ray < 9; ray++) {
+          const angle = Math.PI * 0.52 + (ray / 8) * (Math.PI * 0.46);
+          const len = (ray % 2 === 0 ? 128 : 96) * pulse;
           ctx.beginPath();
-          ctx.moveTo(ox, oy);
-          ctx.lineTo(ox + Math.cos(angle) * 110, oy + Math.sin(angle) * 110);
+          ctx.moveTo(ox + Math.cos(angle) * 26, oy + Math.sin(angle) * 26);
+          ctx.lineTo(ox + Math.cos(angle) * len, oy + Math.sin(angle) * len);
           ctx.stroke();
-        });
-        [36, 66, 96].forEach((r) => {
+        }
+
+        // 2. Subtle Kirby-Krackle Energy Dot Cluster (bottom-left corner)
+        const kx = 34;
+        const ky = canvas.height - 135;
+        const krackle = [
+          [-10, -14, 4.5], [4, -18, 3], [14, -6, 5.2], [-16, 2, 3.2],
+          [0, 0, 6], [12, 10, 3.6], [-8, 14, 4], [22, 2, 2.4],
+        ];
+        krackle.forEach(([dx, dy, r], idx) => {
+          const drift = Math.sin(tick * 0.025 + idx) * 2;
+          ctx.fillStyle = idx % 3 === 0 ? 'rgba(225, 29, 72, 0.14)' : 'rgba(15, 23, 42, 0.12)';
           ctx.beginPath();
-          ctx.arc(ox, oy, r, Math.PI * 0.5, Math.PI);
-          ctx.stroke();
+          ctx.arc(kx + dx + drift, ky + dy - drift * 0.5, r, 0, Math.PI * 2);
+          ctx.fill();
         });
         ctx.restore();
       }
@@ -192,11 +209,48 @@ export const AtmosphereCanvas: React.FC<Props> = ({ theme, enabled }) => {
         } else if (theme === 'nature-botanical') {
           ctx.fillStyle = color;
           ctx.beginPath();
-          ctx.ellipse(0, 0, p.size * 1.45, p.size * 0.72, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, p.size * 1.5, p.size * 0.72, 0, 0, Math.PI * 2);
           ctx.fill();
+          ctx.strokeStyle = 'rgba(22, 48, 32, 0.22)';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(-p.size * 1.2, 0);
+          ctx.lineTo(p.size * 1.2, 0);
+          ctx.stroke();
         } else if (theme === 'comic-hero') {
-          ctx.fillStyle = p.x % 2 > 1 ? 'rgba(29, 78, 216, 0.22)' : color;
-          ctx.fillRect(-p.size, -p.size, p.size * 1.8, p.size * 1.8);
+          // Original Hero Starbursts & Mini Lightning Bolts
+          const kind = Math.floor(p.size * 10) % 3;
+          if (kind === 0) {
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            for (let s = 0; s < 8; s++) {
+              const rad = s % 2 === 0 ? p.size * 1.7 : p.size * 0.7;
+              const a = (s * Math.PI) / 4;
+              if (s === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+              else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else if (kind === 1) {
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.24)';
+            ctx.beginPath();
+            ctx.moveTo(-p.size * 0.4, -p.size * 1.4);
+            ctx.lineTo(p.size * 0.7, -p.size * 0.2);
+            ctx.lineTo(0, -p.size * 0.1);
+            ctx.lineTo(p.size * 0.5, p.size * 1.4);
+            ctx.lineTo(-p.size * 0.7, p.size * 0.1);
+            ctx.lineTo(0, 0);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillStyle = 'rgba(29, 78, 216, 0.2)';
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
         } else {
           ctx.fillStyle = color;
           ctx.beginPath();
