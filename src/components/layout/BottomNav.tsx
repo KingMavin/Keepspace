@@ -93,7 +93,7 @@ export const BottomNav: React.FC = () => {
         </button>
       </div>
 
-      {navBtn('play', 'Fun & Music', Feather)}
+      {navBtn('play', 'Together', Feather)}
       {navBtn('settings', 'Settings', Settings)}
     </nav>
   );

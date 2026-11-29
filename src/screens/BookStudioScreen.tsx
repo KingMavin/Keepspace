@@ -1,91 +1,158 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, FileText, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, FileText, Music, ShoppingBag } from 'lucide-react';
 import { SAMPLE_PHOTOS } from '../core/demoData';
+import { haptics } from '../core/haptics';
 import { useDemoStore } from '../core/useDemoStore';
 
 const COVERS = [
-  { name: 'Terracotta Linen', bg: '#C05A3F', text: '#FAF7F2' },
-  { name: 'Botanical Sage', bg: '#3D6B4F', text: '#F2F5F0' },
+  { name: 'Terracotta', bg: '#C05A3F', text: '#FAF7F2' },
+  { name: 'Sage', bg: '#3D6B4F', text: '#F2F5F0' },
   { name: 'Velvet Noir', bg: '#18181B', text: '#E3B368' },
+  { name: 'Midnight', bg: '#131C3A', text: '#F6E7CB' },
+];
+
+type SpreadLayout = 'gallery' | 'scrapbook' | 'chronicle';
+type PaperStock = 'cotton' | 'botanical' | 'starlight' | 'lined';
+
+const SPREAD_LAYOUTS: Array<{ id: SpreadLayout; label: string; desc: string }> = [
+  { id: 'gallery', label: 'Gallery', desc: 'Clean full-bleed & pull quote' },
+  { id: 'scrapbook', label: 'Scrapbook', desc: 'Tilted photo & handwritten back note' },
+  { id: 'chronicle', label: 'Chronicle', desc: 'Double border & story columns' },
+];
+
+const PAPER_STOCKS: Array<{ id: PaperStock; label: string; bg: string; swatch: string }> = [
+  { id: 'cotton', label: 'Cotton', bg: '#FAF6EE', swatch: '#FAF6EE' },
+  { id: 'botanical', label: 'Botanical', bg: '#F4F7F2', swatch: '#DCE7D7' },
+  { id: 'starlight', label: 'Starlight', bg: '#F6F2EA', swatch: '#E9DFCB' },
+  { id: 'lined', label: 'Lined', bg: '#FAF6EE', swatch: '#EEDCC5' },
 ];
 
 export const BookStudioScreen: React.FC = () => {
   const spaceName = useDemoStore((s) => s.spaceName);
+  const profiles = useDemoStore((s) => s.profiles);
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
   const showToast = useDemoStore((s) => s.showToast);
 
   const [coverIdx, setCoverIdx] = useState(0);
-  const [spineTitle, setSpineTitle] = useState(`${spaceName} • Year Two`);
+  const [nameMode, setNameMode] = useState<'first' | 'nick'>('first');
+  const [layout, setLayout] = useState<SpreadLayout>('gallery');
+  const [paper, setPaper] = useState<PaperStock>('cotton');
   const [spread, setSpread] = useState(1);
 
   const cover = COVERS[coverIdx];
+  const paperMeta = PAPER_STOCKS.find((p) => p.id === paper) ?? PAPER_STOCKS[0];
+  const photo = SAMPLE_PHOTOS[(spread - 1) % SAMPLE_PHOTOS.length];
+
+  const coverTitle =
+    nameMode === 'first'
+      ? `${profiles.elena.firstName} & ${profiles.julian.firstName}`
+      : `${profiles.elena.nickname || profiles.elena.firstName} & ${profiles.julian.nickname || profiles.julian.firstName}`;
+
+  const [customTitle, setCustomTitle] = useState('');
+  const displayedTitle = customTitle.trim() || `${coverTitle} \u2022 Year One`;
 
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 20 }}
       className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-[var(--bg-primary)]"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border-token)] px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-token)] px-4 py-3">
         <button
           type="button"
           onClick={() => setActiveOverlay('none')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
+          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
         >
           <ArrowLeft className="h-4 w-4" /> Back
         </button>
-        <h2 className="keepsake-heading text-lg">Anniversary Book Studio</h2>
-        <span className="rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
-          Linen Edition
+        <h2 className="keepsake-heading truncate text-lg">Book Studio</h2>
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+          Print Preview
         </span>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {/* Hardcover Mockup */}
-        <div className="keepsake-card rounded-3xl p-5 text-center">
-          <div
-            className="mx-auto flex h-52 w-40 flex-col justify-between rounded-r-2xl rounded-l-md p-4 text-left shadow-xl transition-colors"
+      <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 pb-8">
+        {/* Hardcover Mockup & Cover Name Toggle */}
+        <div className="keepsake-card rounded-3xl p-4 text-center">
+          <div className="relative mx-auto flex h-44 w-36 flex-col justify-between overflow-hidden rounded-r-2xl rounded-l-md p-4 text-left shadow-xl transition-colors"
             style={{ backgroundColor: cover.bg, color: cover.text }}
           >
-            <span className="text-[9px] font-bold tracking-[0.2em] uppercase opacity-80">Linen Hardcover</span>
-            <div>
-              <p className="font-display text-lg font-semibold leading-tight">{spineTitle}</p>
-              <p className="font-hand mt-1 text-base opacity-90">128 printed pages</p>
+            {/* Linen Spine Edge Shadow */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/30 to-transparent" />
+            <span className="pl-1 text-[8px] font-bold tracking-[0.2em] uppercase opacity-80">Linen Edition</span>
+            <div className="pl-1">
+              <p className="font-display text-base font-semibold leading-tight">{displayedTitle}</p>
+              <p className="font-hand mt-1 text-sm opacity-90">128 pages</p>
             </div>
           </div>
 
-          <div className="mt-4 flex justify-center gap-2">
+          <div className="mt-3.5 flex flex-wrap justify-center gap-1.5">
             {COVERS.map((c, i) => (
               <button
                 key={c.name}
                 type="button"
-                onClick={() => setCoverIdx(i)}
-                className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
-                  coverIdx === i ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15' : 'border-[var(--border-token)]'
+                onClick={() => {
+                  haptics.light();
+                  setCoverIdx(i);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                  coverIdx === i
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--text-primary)]'
+                    : 'border-[var(--border-token)] text-[var(--text-secondary)]'
                 }`}
               >
+                <span className="h-2.5 w-2.5 rounded-full border border-black/20" style={{ backgroundColor: c.bg }} />
                 {c.name}
               </button>
             ))}
           </div>
 
+          {/* First Names vs Nicknames Switch */}
+          <div className="mt-3 grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setNameMode('first')}
+              className={`truncate rounded-full px-2.5 py-1.5 text-[10px] font-semibold ${
+                nameMode === 'first'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+              }`}
+            >
+              First Names ({profiles.elena.firstName} &amp; {profiles.julian.firstName})
+            </button>
+            <button
+              type="button"
+              onClick={() => setNameMode('nick')}
+              className={`truncate rounded-full px-2.5 py-1.5 text-[10px] font-semibold ${
+                nameMode === 'nick'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+              }`}
+            >
+              Nicknames ({profiles.elena.nickname} &amp; {profiles.julian.nickname})
+            </button>
+          </div>
+
           <input
-            value={spineTitle}
-            onChange={(e) => setSpineTitle(e.target.value)}
-            className="mt-3 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-center text-xs font-semibold"
+            value={customTitle}
+            onChange={(e) => setCustomTitle(e.target.value)}
+            placeholder={`${coverTitle} \u2022 Year One (custom cover title)`}
+            className="mt-2.5 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-center text-xs font-medium outline-none"
           />
         </div>
 
-        {/* 2-Page Spread Proof Previewer */}
-        <div className="keepsake-card rounded-3xl p-4">
+        {/* 3 Editorial Spread Layouts + 4 Subtle Paper Stocks */}
+        <div className="keepsake-card space-y-3 rounded-3xl p-4">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className="inline-flex items-center gap-1">
-              <BookOpen className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> Spread Pages {spread * 2 - 1}–{spread * 2}
+              <BookOpen className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> Spread Pages {spread * 2 - 1}&ndash;{spread * 2}
             </span>
             <div className="flex gap-1">
               <button
                 type="button"
+                aria-label="Previous spread"
                 onClick={() => setSpread((s) => Math.max(1, s - 1))}
                 className="rounded-lg border border-[var(--border-token)] p-1"
               >
@@ -93,6 +160,7 @@ export const BookStudioScreen: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-label="Next spread"
                 onClick={() => setSpread((s) => Math.min(4, s + 1))}
                 className="rounded-lg border border-[var(--border-token)] p-1"
               >
@@ -101,18 +169,142 @@ export const BookStudioScreen: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl border border-[var(--border-token)] bg-[#FAF7F2] p-3 text-[#2B2118]">
-            <img
-              src={SAMPLE_PHOTOS[spread % SAMPLE_PHOTOS.length].url}
-              alt="Book spread"
-              className="h-28 w-full rounded-lg object-cover"
-            />
-            <div className="flex flex-col justify-center">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-[#C05A3F]">Chapter {spread}</p>
-              <p className="font-display mt-1 text-xs font-semibold">
-                {SAMPLE_PHOTOS[spread % SAMPLE_PHOTOS.length].label}
-              </p>
-              <p className="font-hand mt-1 text-sm text-[#6E5D4F]">3mm print bleed & QR audio link verified.</p>
+          {/* 3 Layout Switcher */}
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--bg-elevated)] p-1">
+            {SPREAD_LAYOUTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  haptics.light();
+                  setLayout(item.id);
+                }}
+                className={`rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                  layout === item.id
+                    ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Open 2-Page Spread Canvas with Gutter Shadow */}
+          <div className="relative rounded-2xl border border-[#D8CBB8] p-1 shadow-md" style={{ backgroundColor: '#DFD4C4' }}>
+            <div
+              className={`relative grid min-h-[196px] grid-cols-2 overflow-hidden rounded-xl border border-[#CBBBA4] text-[#2B2118] shadow-inner ${
+                paper === 'lined' ? 'lined-note-bg' : ''
+              }`}
+              style={{ backgroundColor: paperMeta.bg }}
+            >
+              {/* Subtle Paper Ornament Overlay */}
+              {paper === 'botanical' && (
+                <svg className="pointer-events-none absolute -right-2 -bottom-2 h-24 w-24 opacity-15" viewBox="0 0 80 80">
+                  <path d="M12 68 Q35 45 68 16 M32 50 Q26 35 16 32 M44 38 Q42 22 34 18 M54 28 Q64 32 70 26" stroke="#3D6B4F" strokeWidth="1.5" fill="none" />
+                </svg>
+              )}
+              {paper === 'starlight' && (
+                <svg className="pointer-events-none absolute top-2 right-2 h-16 w-16 opacity-20" viewBox="0 0 60 60">
+                  <path d="M36 10 A12 12 0 1 0 48 26 A9 9 0 1 1 36 10 Z" fill="#A67C32" />
+                  <circle cx="18" cy="18" r="1.4" fill="#A67C32" />
+                  <circle cx="24" cy="34" r="1" fill="#A67C32" />
+                </svg>
+              )}
+
+              {/* Realistic Center Spine Gutter Crease */}
+              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-5 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/15 to-transparent" />
+
+              {/* LAYOUT 1: GALLERY MONOGRAPH */}
+              {layout === 'gallery' && (
+                <>
+                  <div className="flex flex-col justify-between p-3.5 pr-4">
+                    <div>
+                      <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#9A4A35]">
+                        Chapter 0{spread} &bull; {photo.date}
+                      </p>
+                      <h4 className="font-display mt-2 text-sm font-semibold leading-snug">{photo.label}</h4>
+                      <p className="mt-1.5 text-[10px] italic leading-relaxed text-[#5C4E42]">
+                        &ldquo;Kept quietly from {photo.location} with a small note tucked behind it.&rdquo;
+                      </p>
+                    </div>
+                    <div className="inline-flex w-fit items-center gap-1.5 rounded-md border border-[#CBBBA4] bg-white/55 px-2 py-1 text-[8px] font-bold text-[#6E5D4F]">
+                      <Music className="h-2.5 w-2.5 text-[#9A4A35]" /> Scan Song Stamp
+                    </div>
+                  </div>
+                  <div className="p-2 pl-2.5">
+                    <img src={photo.url} alt={photo.label} className="h-full min-h-[172px] w-full rounded-md object-cover" />
+                  </div>
+                </>
+              )}
+
+              {/* LAYOUT 2: TACTILE SCRAPBOOK */}
+              {layout === 'scrapbook' && (
+                <>
+                  <div className="flex items-center justify-center p-3 pr-3.5">
+                    <div className="relative -rotate-2 bg-white p-1.5 pb-3 shadow-md">
+                      <span className="absolute -top-1.5 left-1/2 h-2.5 w-8 -translate-x-1/2 rotate-1 bg-[#E7D8BE]/85" />
+                      <img src={photo.url} alt={photo.label} className="h-28 w-full object-cover" />
+                      <p className="font-hand mt-1 text-center text-xs">{photo.location}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col justify-between p-3.5 pl-4">
+                    <div>
+                      <span className="inline-block rounded-full border border-[#C05A3F]/40 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-[#C05A3F]">
+                        Note From Back
+                      </span>
+                      <p className="font-hand mt-2 text-base leading-snug text-[#2B2118]">
+                        &ldquo;{photo.weather} &mdash; Best afternoon walk we took all year.&rdquo;
+                      </p>
+                    </div>
+                    <p className="text-[9px] font-semibold text-[#6E5D4F]">
+                      {spaceName} &bull; {photo.date}
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {/* LAYOUT 3: EDITORIAL CHRONICLE */}
+              {layout === 'chronicle' && (
+                <div className="col-span-2 p-2.5">
+                  <div className="flex h-full flex-col justify-between border border-[#B8A894] p-2">
+                    <img src={photo.url} alt={photo.label} className="h-24 w-full object-cover" />
+                    <div className="mt-2 grid grid-cols-2 gap-4 px-1">
+                      <div>
+                        <p className="text-[8px] font-bold uppercase tracking-widest text-[#9A4A35]">{photo.date}</p>
+                        <p className="font-display text-xs font-bold">{photo.label}</p>
+                      </div>
+                      <p className="text-[9.5px] leading-relaxed text-[#4E3F33]">
+                        Remembered in {photo.location}. Bucket list walk checked off and saved forever in hardcover.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 4 Paper Background Picker */}
+          <div className="space-y-1.5 pt-0.5">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              Page Paper
+            </span>
+            <div className="grid grid-cols-4 gap-1.5">
+              {PAPER_STOCKS.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setPaper(st.id)}
+                  className={`inline-flex items-center justify-center gap-1 rounded-full border px-1.5 py-1 text-[10px] font-semibold ${
+                    paper === st.id
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--text-primary)]'
+                      : 'border-[var(--border-token)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: st.swatch }} />
+                  <span className="truncate">{st.label}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -120,17 +312,17 @@ export const BookStudioScreen: React.FC = () => {
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={() => showToast('Generated print-ready PDF proof!')}
+            onClick={() => showToast('Print-ready PDF proof created!')}
             className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-3 text-xs font-semibold"
           >
-            <FileText className="h-4 w-4 text-[var(--accent-primary)]" /> Export Print PDF
+            <FileText className="h-4 w-4 text-[var(--accent-primary)]" /> Export PDF Proof
           </button>
           <button
             type="button"
-            onClick={() => showToast('Hardcover linen print order previewed!')}
+            onClick={() => showToast('Hardcover print preview ready!')}
             className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] py-3 text-xs font-semibold text-[var(--accent-contrast)]"
           >
-            <ShoppingBag className="h-4 w-4" /> Preview Print Order
+            <ShoppingBag className="h-4 w-4" /> Preview Order
           </button>
         </div>
       </div>

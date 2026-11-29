@@ -30,12 +30,14 @@ class MixtapeAudioEngine {
     this.isPlaying = true;
 
     try {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-
-      const ctx = new AC();
+      if (!this.ctx || this.ctx.state === 'closed') {
+        const AC =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+      }
+      const ctx = this.ctx;
       if (ctx.state === 'suspended') {
         ctx.resume().catch(() => undefined);
       }
@@ -64,7 +66,6 @@ class MixtapeAudioEngine {
         return osc;
       });
 
-      this.ctx = ctx;
       this.oscs = oscs;
       this.gain = gain;
       this.analyser = analyser;
@@ -76,13 +77,12 @@ class MixtapeAudioEngine {
   stop() {
     this.isPlaying = false;
     this.currentSongId = null;
-    if (!this.ctx) return;
+    if (!this.ctx || this.oscs.length === 0) return;
 
     const ctxRef = this.ctx;
     const oscsRef = this.oscs;
     const gainRef = this.gain;
 
-    this.ctx = null;
     this.oscs = [];
     this.gain = null;
     this.analyser = null;
@@ -94,7 +94,6 @@ class MixtapeAudioEngine {
       window.setTimeout(() => {
         try {
           oscsRef.forEach((o) => o.stop());
-          ctxRef.close();
         } catch {
           // ignore cleanup errors
         }

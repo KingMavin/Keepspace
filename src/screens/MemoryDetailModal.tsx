@@ -2,19 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
-  Clock,
   Edit3,
-  Lock,
   MapPin,
   Mic,
   Music,
   Pause,
   Play,
   RotateCw,
-  Sun,
   Trash2,
 } from 'lucide-react';
+import { AutoTextarea } from '../components/layout/AutoTextarea';
+import { haptics } from '../core/haptics';
 import { useDemoStore } from '../core/useDemoStore';
+
+const REACTION_STAMPS = ['❤️', '☕', '✨', '🌙', '✈️', '😂'];
 
 export const MemoryDetailModal: React.FC = () => {
   const selectedMemoryId = useDemoStore((s) => s.selectedMemoryId);
@@ -24,6 +25,8 @@ export const MemoryDetailModal: React.FC = () => {
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
   const editMemory = useDemoStore((s) => s.editMemory);
   const updateBackNote = useDemoStore((s) => s.updateBackNote);
+  const updateBackStamp = useDemoStore((s) => s.updateBackStamp);
+  const addCheatSheetNote = useDemoStore((s) => s.addCheatSheetNote);
   const deleteMemoryForMe = useDemoStore((s) => s.deleteMemoryForMe);
   const deleteMemoryForBoth = useDemoStore((s) => s.deleteMemoryForBoth);
   const setOtherAudioActive = useDemoStore((s) => s.setOtherAudioActive);
@@ -31,31 +34,22 @@ export const MemoryDetailModal: React.FC = () => {
   const mem = memories.find((m) => m.id === selectedMemoryId);
   const [flipped, setFlipped] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [stampPickerOpen, setStampPickerOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState(mem?.title || '');
   const [draftBody, setDraftBody] = useState(mem?.body || '');
   const [draftBack, setDraftBack] = useState(mem?.backNote || '');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [playingVoice, setPlayingVoice] = useState(false);
-  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
     setOtherAudioActive(playingVoice);
     return () => setOtherAudioActive(false);
   }, [playingVoice, setOtherAudioActive]);
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
   if (!mem) return null;
 
   const isAuthor = mem.authorId === activePersona;
-  const elapsedMs = now - mem.createdAt;
-  const remainingMs = Math.max(0, 10 * 60 * 1000 - elapsedMs);
-  const canEdit = isAuthor && remainingMs > 0;
-  const mins = Math.floor(remainingMs / 60000);
-  const secs = Math.floor((remainingMs % 60000) / 1000);
+  const canEdit = isAuthor && Date.now() - mem.createdAt <= 10 * 60 * 1000;
 
   return (
     <motion.div
@@ -64,7 +58,7 @@ export const MemoryDetailModal: React.FC = () => {
       exit={{ opacity: 0, y: 20 }}
       className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-[var(--bg-primary)]"
     >
-      {/* Top Bar */}
+      {/* Clean Top Bar (No Visible Edit Countdown) */}
       <div className="flex items-center justify-between border-b border-[var(--border-token)] px-4 py-3">
         <button
           type="button"
@@ -75,20 +69,14 @@ export const MemoryDetailModal: React.FC = () => {
         </button>
 
         <div className="flex items-center gap-2">
-          {canEdit ? (
+          {canEdit && (
             <button
               type="button"
               onClick={() => setEditing((e) => !e)}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-primary)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-primary)]"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-primary)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent-primary)]"
             >
-              <Clock className="h-3 w-3" />
-              {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')} &bull; Edit
+              <Edit3 className="h-3 w-3" /> Edit
             </button>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
-              <Lock className="h-3 w-3" />
-              {isAuthor ? 'Archive Locked' : `By ${mem.authorName}`}
-            </span>
           )}
 
           <button
@@ -102,9 +90,8 @@ export const MemoryDetailModal: React.FC = () => {
         </div>
       </div>
 
-      {/* Scroll Body */}
+      {/* Body */}
       <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-8">
-        {/* 3D Flip Polaroid Card */}
         {(mem.photoUrl || mem.doodleDataUrl || mem.backNote) && (
           <div style={{ perspective: 1200 }}>
             <motion.div
@@ -113,7 +100,7 @@ export const MemoryDetailModal: React.FC = () => {
               onClick={() => setFlipped((f) => !f)}
               className="preserve-3d relative h-[300px] w-full cursor-pointer"
             >
-              {/* Front Archival Polaroid */}
+              {/* Front Photo Card */}
               <div className="polaroid-frame backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-2xl p-3 pb-4">
                 <div className="overflow-hidden rounded-xl border border-black/5">
                   <img
@@ -127,12 +114,12 @@ export const MemoryDetailModal: React.FC = () => {
                     {mem.locationLabel || mem.memoryDate}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)]">
-                    <RotateCw className="h-3.5 w-3.5" strokeWidth={1.6} /> Turn over
+                    <RotateCw className="h-3.5 w-3.5" strokeWidth={1.6} /> Flip
                   </span>
                 </div>
               </div>
 
-              {/* Back Textured Postcard Reverse */}
+              {/* Back Card with Interactive Emoji Reaction Stamp */}
               <div
                 style={{ transform: 'rotateY(180deg)' }}
                 className="polaroid-frame lined-note-bg backface-hidden absolute inset-0 flex flex-col justify-between rounded-2xl p-5"
@@ -141,35 +128,63 @@ export const MemoryDetailModal: React.FC = () => {
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--accent-primary)]">
-                        Reverse Inscription
+                        Note on the Back
                       </span>
                       <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">{mem.memoryDate}</p>
                     </div>
-                    {/* Tactile Postcard Stamp Box */}
-                    <div className="flex h-11 w-9 flex-col items-center justify-center border border-dashed border-[var(--border-token)] bg-[var(--bg-primary)]/60 text-[8px] font-semibold tracking-widest uppercase text-[var(--text-secondary)]">
-                      <span>{mem.authorName.slice(0, 2)}</span>
-                      <RotateCw className="mt-1 h-2.5 w-2.5" />
+
+                    {/* Interactive Emoji Reaction Stamp */}
+                    <div className="relative" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setStampPickerOpen((o) => !o)}
+                        title="Tap to change reaction stamp"
+                        className="flex h-11 w-10 items-center justify-center rounded-xl border border-dashed border-[var(--border-token)] bg-[var(--bg-primary)]/75 text-xl shadow-xs"
+                      >
+                        {mem.backStamp || '❤️'}
+                      </button>
+
+                      {stampPickerOpen && (
+                        <div className="keepsake-card absolute top-12 right-0 z-20 flex gap-1 rounded-2xl p-1.5 shadow-xl">
+                          {REACTION_STAMPS.map((em) => (
+                            <button
+                              key={em}
+                              type="button"
+                              onClick={() => {
+                                haptics.light();
+                                updateBackStamp(mem.id, em);
+                                setStampPickerOpen(false);
+                              }}
+                              className="rounded-xl p-1.5 text-lg hover:bg-[var(--bg-elevated)]"
+                            >
+                              {em}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <p className="font-hand mt-4 text-2xl leading-relaxed text-[var(--text-primary)]">
-                    {mem.backNote || 'Tap below to leave a private margin note on the reverse of this print.'}
+                    {mem.backNote || 'Write a quiet note for the back of this photo.'}
                   </p>
                 </div>
 
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="flex gap-2 border-t border-[var(--border-token)] pt-3"
+                  className="flex items-end gap-2 border-t border-[var(--border-token)] pt-3"
                 >
-                  <input
+                  <AutoTextarea
+                    minRows={1}
+                    maxHeightPx={120}
                     value={draftBack}
                     onChange={(e) => setDraftBack(e.target.value)}
-                    placeholder="Write on reverse..."
-                    className="flex-1 rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs outline-none"
+                    placeholder="Write on back..."
+                    className="flex-1 rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs leading-relaxed outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => updateBackNote(mem.id, draftBack)}
-                    className="rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
+                    className="shrink-0 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
                   >
                     Save
                   </button>
@@ -179,7 +194,7 @@ export const MemoryDetailModal: React.FC = () => {
           </div>
         )}
 
-        {/* Editable or Read-only Story Body */}
+        {/* Editable or Read-only Body */}
         {editing ? (
           <div className="keepsake-card space-y-3 rounded-2xl p-4">
             <input
@@ -187,11 +202,12 @@ export const MemoryDetailModal: React.FC = () => {
               onChange={(e) => setDraftTitle(e.target.value)}
               className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-sm font-bold"
             />
-            <textarea
+            <AutoTextarea
+              minRows={4}
+              maxHeightPx={240}
               value={draftBody}
               onChange={(e) => setDraftBody(e.target.value)}
-              rows={4}
-              className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] p-3 text-sm"
+              className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] p-3 text-sm leading-relaxed outline-none"
             />
             <div className="flex gap-2">
               <button
@@ -225,20 +241,12 @@ export const MemoryDetailModal: React.FC = () => {
             <h2 className="keepsake-heading mt-2 text-2xl">{mem.title}</h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{mem.body}</p>
 
-            {(mem.weatherStamp || mem.distanceLabel) && (
+            {mem.locationLabel && (
               <div className="mt-3.5 flex flex-wrap gap-3 border-t border-[var(--border-token)]/70 pt-3 text-[11px] font-medium text-[var(--text-secondary)]">
-                {mem.weatherStamp && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sun className="h-3.5 w-3.5 text-[var(--accent-secondary)]" strokeWidth={1.6} />
-                    {mem.weatherStamp}
-                  </span>
-                )}
-                {mem.distanceLabel && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.6} />
-                    {mem.distanceLabel}
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.6} />
+                  {mem.locationLabel}
+                </span>
               </div>
             )}
 
@@ -253,8 +261,8 @@ export const MemoryDetailModal: React.FC = () => {
                     {playingVoice ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                   </button>
                   <div>
-                    <p className="text-xs font-bold">{mem.voiceLabel || 'Voice Keepsake'}</p>
-                    <p className="text-[10px] text-[var(--text-secondary)]">{playingVoice ? 'Playing memo...' : mem.voiceDuration}</p>
+                    <p className="text-xs font-bold">{mem.voiceLabel || 'Voice Note'}</p>
+                    <p className="text-[10px] text-[var(--text-secondary)]">{playingVoice ? 'Playing...' : mem.voiceDuration}</p>
                   </div>
                 </div>
                 <Mic className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.6} />
@@ -274,13 +282,13 @@ export const MemoryDetailModal: React.FC = () => {
           </div>
         )}
 
-        {canEdit && !editing && (
+        {!isAuthor && (
           <button
             type="button"
-            onClick={() => setEditing(true)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-2.5 text-xs font-semibold"
+            onClick={() => addCheatSheetNote(mem.backNote || mem.body, mem.title)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-2.5 text-xs font-semibold text-[var(--accent-primary)]"
           >
-            <Edit3 className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.6} /> Edit Text ({mins}m {secs}s left)
+            + Save to Notes
           </button>
         )}
       </div>
@@ -292,8 +300,8 @@ export const MemoryDetailModal: React.FC = () => {
             <h3 className="keepsake-heading text-xl">Remove this memory?</h3>
             <p className="text-xs text-[var(--text-secondary)]">
               {isAuthor
-                ? 'Because you authored this memory, you can hide it from your device or delete it for both partners.'
-                : `Because ${mem.authorName} wrote this memory, you can remove it from your timeline without changing ${mem.authorName}'s archive.`}
+                ? 'Hide it just on your phone, or delete it for both of you.'
+                : `Hide it from your timeline without changing ${mem.authorName}'s side.`}
             </p>
 
             {isAuthor && (
@@ -302,7 +310,7 @@ export const MemoryDetailModal: React.FC = () => {
                 onClick={() => deleteMemoryForBoth(mem.id)}
                 className="w-full rounded-2xl bg-rose-600 py-3 text-xs font-semibold text-white"
               >
-                Delete for Both Partners
+                Delete for Both
               </button>
             )}
             <button

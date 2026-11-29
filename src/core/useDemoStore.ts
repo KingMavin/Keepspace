@@ -4,26 +4,32 @@ import {
   ActiveOverlay,
   ArchivedSpace,
   BucketListItem,
+  CheatSheetNote,
   CountdownItem,
   LetterItem,
   MainTab,
   MemoryItem,
   MixtapeSong,
   PersonaId,
+  PersonProfile,
   QuizItem,
   SpaceStatus,
   SpaceType,
   SubscriptionTier,
+  SyncedCalendarEvent,
   ThemeId,
   TimeCapsuleItem,
 } from './types';
 import {
   INITIAL_ARCHIVED_SPACES,
   INITIAL_BUCKET_LIST,
+  INITIAL_CALENDAR_EVENTS,
   INITIAL_CAPSULES,
+  INITIAL_CHEAT_SHEETS,
   INITIAL_COUNTDOWNS,
   INITIAL_LETTERS,
   INITIAL_MEMORIES,
+  INITIAL_PROFILES,
   INITIAL_QUIZZES,
   MIXTAPE_SONGS,
   SAMPLE_PHOTOS,
@@ -38,6 +44,7 @@ interface ToastState {
 
 interface DemoStore {
   // Navigation & Persona
+  previewNoticeAccepted: boolean;
   showSplash: boolean;
   showInstallPrompt: boolean;
   installPromptDismissed: boolean;
@@ -48,7 +55,9 @@ interface DemoStore {
   onboardingStep: 1 | 2 | 3 | 4 | 5;
   activePersona: PersonaId;
 
-  // Space & Subscriptions
+  // Space, Auth & Security
+  isSignedIn: boolean;
+  profiles: Record<PersonaId, PersonProfile>;
   spaceName: string;
   spaceType: SpaceType;
   relationshipStartDate: string;
@@ -60,6 +69,11 @@ interface DemoStore {
   distanceMiles: number;
   lastBackupAt: string;
   pastVaultPin: string;
+  appLockEnabled: boolean;
+  appLockPin: string;
+  biometricEnabled: boolean;
+  isAppLocked: boolean;
+  webAuthnCredentialId: string | null;
 
   // Domain Content
   memories: MemoryItem[];
@@ -74,6 +88,11 @@ interface DemoStore {
   isPlayingSong: boolean;
   isOtherAudioActive: boolean;
   mixtapeElapsedSec: number;
+  cheatSheetByPersona: Record<PersonaId, CheatSheetNote[]>;
+  smartHintsEnabled: boolean;
+  dismissedHintIds: string[];
+  calendarEvents: SyncedCalendarEvent[];
+  photoHashes: string[];
 
   // UI Feedback
   toast: ToastState | null;
@@ -81,10 +100,29 @@ interface DemoStore {
   thinkingPulseAt: number | null;
 
   // Actions
+  acceptPreviewNotice: () => void;
+  signInOneTap: (method: string) => void;
+  setGuestMode: () => void;
+  updateProfile: (persona: PersonaId, patch: Partial<PersonProfile>) => void;
+  updateAppLock: (patch: {
+    appLockEnabled?: boolean;
+    appLockPin?: string;
+    biometricEnabled?: boolean;
+    webAuthnCredentialId?: string | null;
+  }) => void;
+  lockAppNow: () => void;
+  unlockApp: () => void;
+  addCheatSheetNote: (text: string, source?: string) => void;
+  removeCheatSheetNote: (id: string) => void;
+  toggleSmartHints: () => void;
+  dismissSmartHint: (id: string) => void;
+  toggleCalendarEvent: (id: string) => void;
+  addCalendarEvent: (title: string, date: string, source: 'google' | 'ics') => void;
+  registerPhotoHash: (hash: string) => void;
   togglePlaySong: (songId?: string) => void;
   setMixtapeElapsedSec: (sec: number) => void;
   setOtherAudioActive: (active: boolean) => void;
-  addMixtapeSong: (title: string, artist: string, dedication: string) => void;
+  addMixtapeSong: (title: string, artist: string, dedication: string, externalUrl?: string, hasVoiceIntro?: boolean) => void;
   dismissSplash: () => void;
   setShowSplash: (v: boolean) => void;
   dismissInstallPrompt: () => void;
@@ -108,6 +146,7 @@ interface DemoStore {
   addMemoriesBatch: (items: Array<Omit<MemoryItem, 'id' | 'authorId' | 'authorName' | 'createdAt' | 'hiddenForUsers'>>) => void;
   editMemory: (id: string, title: string, body: string) => boolean;
   updateBackNote: (id: string, note: string) => void;
+  updateBackStamp: (id: string, stamp: string) => void;
   deleteMemoryForMe: (id: string) => void;
   deleteMemoryForBoth: (id: string) => void;
   undoLastDelete: (id: string) => void;
@@ -151,9 +190,21 @@ const PERSONA_NAMES: Record<PersonaId, string> = {
   elena: 'Elena',
 };
 
+function detectMusicProvider(url?: string): { provider: MixtapeSong['provider']; youtubeId?: string } {
+  if (!url) return { provider: 'keepsake' };
+  const clean = url.trim();
+  const ytMatch = clean.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)([A-Za-z0-9_-]{11})/);
+  if (ytMatch?.[1]) return { provider: 'youtube', youtubeId: ytMatch[1] };
+  if (clean.includes('youtu.be') || clean.includes('youtube.com')) return { provider: 'youtube' };
+  if (clean.includes('spotify.com')) return { provider: 'spotify' };
+  if (clean.includes('music.apple.com')) return { provider: 'apple' };
+  return { provider: 'keepsake' };
+}
+
 export const useDemoStore = create<DemoStore>()(
   persist(
     (set, get) => ({
+      previewNoticeAccepted: false,
       showSplash: true,
       showInstallPrompt: false,
       installPromptDismissed: false,
@@ -164,6 +215,8 @@ export const useDemoStore = create<DemoStore>()(
       onboardingStep: 1,
       activePersona: 'julian',
 
+      isSignedIn: true,
+      profiles: INITIAL_PROFILES,
       spaceName: 'Elena & Julian',
       spaceType: 'couple',
       relationshipStartDate: '2024-06-14',
@@ -178,6 +231,11 @@ export const useDemoStore = create<DemoStore>()(
       distanceMiles: 214,
       lastBackupAt: 'Today, 09:14 AM',
       pastVaultPin: '1234',
+      appLockEnabled: false,
+      appLockPin: '1234',
+      biometricEnabled: false,
+      isAppLocked: false,
+      webAuthnCredentialId: null,
 
       memories: INITIAL_MEMORIES,
       letters: INITIAL_LETTERS,
@@ -191,11 +249,17 @@ export const useDemoStore = create<DemoStore>()(
       isPlayingSong: false,
       isOtherAudioActive: false,
       mixtapeElapsedSec: 42,
+      cheatSheetByPersona: INITIAL_CHEAT_SHEETS,
+      smartHintsEnabled: true,
+      dismissedHintIds: [],
+      calendarEvents: INITIAL_CALENDAR_EVENTS,
+      photoHashes: [],
 
       toast: null,
       milestoneBannerCount: null,
       thinkingPulseAt: null,
 
+      acceptPreviewNotice: () => set({ previewNoticeAccepted: true, showSplash: true }),
       dismissSplash: () =>
         set({
           showSplash: false,
@@ -228,6 +292,89 @@ export const useDemoStore = create<DemoStore>()(
           seenScreenGuides: {},
           toast: { id: Date.now(), message: 'Screen guides reset — tap tabs to see them again' },
         }),
+      signInOneTap: (method) =>
+        set({
+          isSignedIn: true,
+          toast: { id: Date.now(), message: `Signed in with ${method} — ready to invite or back up` },
+        }),
+      setGuestMode: () => set({ isSignedIn: false }),
+      updateProfile: (persona, patch) =>
+        set((s) => {
+          const updated = { ...s.profiles[persona], ...patch };
+          const partner: PersonaId = persona === 'julian' ? 'elena' : 'julian';
+          const leftName = s.profiles[partner].firstName || (partner === 'elena' ? 'Elena' : 'Julian');
+          const rightName = updated.firstName || (persona === 'julian' ? 'Julian' : 'Elena');
+          const nextSpaceName =
+            persona === 'julian' ? `${leftName} & ${rightName}` : `${rightName} & ${leftName}`;
+          return {
+            profiles: { ...s.profiles, [persona]: updated },
+            spaceName: nextSpaceName,
+            toast: { id: Date.now(), message: 'Profile & names updated' },
+          };
+        }),
+      updateAppLock: (patch) =>
+        set((s) => ({
+          ...s,
+          ...patch,
+          toast: { id: Date.now(), message: patch.appLockEnabled === false ? 'App Lock turned off' : 'App Lock settings saved on this phone' },
+        })),
+      lockAppNow: () => set({ isAppLocked: true, activeOverlay: 'none' }),
+      unlockApp: () => set({ isAppLocked: false }),
+      addCheatSheetNote: (text, source) =>
+        set((s) => {
+          const clean = text.trim();
+          if (!clean) return s;
+          const note: CheatSheetNote = {
+            id: `cs-${Date.now()}`,
+            text: clean,
+            source,
+            createdAt: Date.now(),
+          };
+          return {
+            cheatSheetByPersona: {
+              ...s.cheatSheetByPersona,
+              [s.activePersona]: [note, ...s.cheatSheetByPersona[s.activePersona]],
+            },
+            toast: { id: Date.now(), message: 'Saved to Notes' },
+          };
+        }),
+      removeCheatSheetNote: (id) =>
+        set((s) => ({
+          cheatSheetByPersona: {
+            ...s.cheatSheetByPersona,
+            [s.activePersona]: s.cheatSheetByPersona[s.activePersona].filter((n) => n.id !== id),
+          },
+        })),
+      toggleSmartHints: () =>
+        set((s) => ({
+          smartHintsEnabled: !s.smartHintsEnabled,
+          toast: {
+            id: Date.now(),
+            message: !s.smartHintsEnabled
+              ? 'On-device smart hints turned on'
+              : 'Smart hints turned off — manual save only',
+          },
+        })),
+      dismissSmartHint: (id) =>
+        set((s) => ({
+          dismissedHintIds: s.dismissedHintIds.includes(id) ? s.dismissedHintIds : [...s.dismissedHintIds, id],
+        })),
+      toggleCalendarEvent: (id) =>
+        set((s) => ({
+          calendarEvents: s.calendarEvents.map((ev) => (ev.id === id ? { ...ev, selected: !ev.selected } : ev)),
+        })),
+      addCalendarEvent: (title, date, source) =>
+        set((s) => ({
+          calendarEvents: [
+            { id: `cal-${Date.now()}`, title: title.trim() || 'Shared Event', date, source, selected: true },
+            ...s.calendarEvents,
+          ],
+          toast: { id: Date.now(), message: 'Event added to shared calendar' },
+        })),
+      registerPhotoHash: (hash) =>
+        set((s) => ({
+          photoHashes: s.photoHashes.includes(hash) ? s.photoHashes : [...s.photoHashes, hash],
+        })),
       setMixtapeElapsedSec: (sec) => set({ mixtapeElapsedSec: sec }),
       setOtherAudioActive: (active) => set({ isOtherAudioActive: active }),
       setActiveTab: (tab) => set({ activeTab: tab, activeOverlay: 'none' }),
@@ -303,7 +450,7 @@ export const useDemoStore = create<DemoStore>()(
             memories: next,
             activeOverlay: 'none',
             milestoneBannerCount: milestone,
-            toast: { id: Date.now(), message: 'Saved locally & synced to relay (10-min edit window active)' },
+            toast: { id: Date.now(), message: 'Memory saved! (You can edit for 10 min)' },
           };
         }),
 
@@ -321,7 +468,7 @@ export const useDemoStore = create<DemoStore>()(
             memories: [...created, ...s.memories],
             activeOverlay: 'none',
             activeTab: 'timeline',
-            toast: { id: Date.now(), message: `Added ${created.length} EXIF-dated memories (GPS stripped for privacy)` },
+            toast: { id: Date.now(), message: `Added ${created.length} photos using original dates` },
           };
         }),
 
@@ -333,7 +480,7 @@ export const useDemoStore = create<DemoStore>()(
         if (item.authorId !== state.activePersona || !within10Min) return false;
         set({
           memories: state.memories.map((m) => (m.id === id ? { ...m, title, body, editedAt: Date.now() } : m)),
-          toast: { id: Date.now(), message: 'Memory updated inside 10-minute edit window' },
+          toast: { id: Date.now(), message: 'Memory updated' },
         });
         return true;
       },
@@ -341,7 +488,12 @@ export const useDemoStore = create<DemoStore>()(
       updateBackNote: (id, note) =>
         set((s) => ({
           memories: s.memories.map((m) => (m.id === id ? { ...m, backNote: note } : m)),
-          toast: { id: Date.now(), message: 'Saved secret note on back of photo' },
+          toast: { id: Date.now(), message: 'Note on back saved' },
+        })),
+
+      updateBackStamp: (id, stamp) =>
+        set((s) => ({
+          memories: s.memories.map((m) => (m.id === id ? { ...m, backStamp: stamp } : m)),
         })),
 
       deleteMemoryForMe: (id) =>
@@ -561,15 +713,21 @@ export const useDemoStore = create<DemoStore>()(
           return { activeSongId: targetId, isPlayingSong: !s.isPlayingSong };
         }),
 
-      addMixtapeSong: (title, artist, dedication) =>
+      addMixtapeSong: (title, artist, dedication, externalUrl, hasVoiceIntro) =>
         set((s) => {
+          const { provider, youtubeId } = detectMusicProvider(externalUrl);
+          const cleanUrl = externalUrl?.trim() || undefined;
           const newSong: MixtapeSong = {
             id: `song-${Date.now()}`,
             title: title.trim() || 'Untitled Track',
-            artist: artist.trim() || 'Shared Record',
+            artist: artist.trim() || (provider === 'spotify' ? 'Spotify Link' : provider === 'apple' ? 'Apple Music Link' : provider === 'youtube' ? 'YouTube Track' : 'Shared Song'),
             duration: '03:42',
             coverGradient: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
             dedication: dedication.trim() || undefined,
+            externalUrl: cleanUrl,
+            provider,
+            youtubeId,
+            hasVoiceIntro,
           };
           return {
             mixtape: [newSong, ...s.mixtape],
@@ -708,6 +866,8 @@ export const useDemoStore = create<DemoStore>()(
           selectedMemoryId: null,
           onboardingStep: 1,
           activePersona: 'julian',
+          isSignedIn: true,
+          profiles: INITIAL_PROFILES,
           spaceName: 'Elena & Julian',
           spaceType: 'couple',
           relationshipStartDate: '2024-06-14',
@@ -719,6 +879,11 @@ export const useDemoStore = create<DemoStore>()(
           distanceMiles: 214,
           lastBackupAt: 'Today, 09:14 AM',
           pastVaultPin: '1234',
+          appLockEnabled: false,
+          appLockPin: '1234',
+          biometricEnabled: false,
+          isAppLocked: false,
+          webAuthnCredentialId: null,
           memories: INITIAL_MEMORIES,
           letters: INITIAL_LETTERS,
           countdowns: INITIAL_COUNTDOWNS,
@@ -731,13 +896,18 @@ export const useDemoStore = create<DemoStore>()(
           isPlayingSong: false,
           isOtherAudioActive: false,
           mixtapeElapsedSec: 42,
-          toast: { id: Date.now(), message: 'Demo reset to fresh Elena & Julian story!' },
+          cheatSheetByPersona: INITIAL_CHEAT_SHEETS,
+          smartHintsEnabled: true,
+          dismissedHintIds: [],
+          calendarEvents: INITIAL_CALENDAR_EVENTS,
+          photoHashes: [],
+          toast: { id: Date.now(), message: 'Reset to Elena & Julian sample space' },
           milestoneBannerCount: null,
           thinkingPulseAt: null,
         }),
     }),
     {
-      name: 'keepsake-demo-v6',
+      name: 'keepsake-demo-v8',
     }
   )
 );

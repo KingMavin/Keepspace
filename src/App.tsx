@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { BottomNav } from './components/layout/BottomNav';
+import { FloatingMixtapeOrb } from './components/layout/FloatingMixtapeOrb';
 import { InstallPwaModal } from './components/layout/InstallPwaModal';
 import { MobileFrame } from './components/layout/MobileFrame';
 import { ReviewerIntroModal } from './components/layout/ReviewerIntroModal';
@@ -8,16 +9,19 @@ import { assetPreloader } from './core/assetPreloader';
 import { SAMPLE_PHOTOS } from './core/demoData';
 import { mixtapeAudio } from './core/mixtapeAudio';
 import { useDemoStore } from './core/useDemoStore';
+import { AppLockSettingsSheet, AppLockShield } from './screens/AppLockModal';
 import { AudioScrapbookDrawer } from './screens/AudioScrapbookDrawer';
 import { BookStudioScreen } from './screens/BookStudioScreen';
 import { CreateMemorySheet } from './screens/CreateMemorySheet';
-import { DoodleWidgetDrawer } from './screens/DoodleWidgetDrawer';
 import { FeedbackSurveySheet } from './screens/FeedbackSurveySheet';
 import { HomeScreen } from './screens/HomeScreen';
+import { LittleThingsSheet } from './screens/LittleThingsSheet';
 import { MemoryDetailModal } from './screens/MemoryDetailModal';
 import { OnboardingFlow } from './screens/OnboardingFlow';
 import { PaywallSheet } from './screens/PaywallSheet';
 import { PlayAndLettersScreen } from './screens/PlayAndLettersScreen';
+import { ProfileNamesSheet } from './screens/ProfileNamesSheet';
+import { SamplePreviewNotice } from './screens/SamplePreviewNotice';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SplashScreen } from './screens/SplashScreen';
 import { StorageAndBackupScreen } from './screens/StorageAndBackupScreen';
@@ -27,6 +31,7 @@ import { TurnThePageFlow } from './screens/TurnThePageFlow';
 import { YearWrappedOverlay } from './screens/YearWrappedOverlay';
 
 export function App() {
+  const previewNoticeAccepted = useDemoStore((s) => s.previewNoticeAccepted);
   const showSplash = useDemoStore((s) => s.showSplash);
   const showInstallPrompt = useDemoStore((s) => s.showInstallPrompt);
   const spaceStatus = useDemoStore((s) => s.spaceStatus);
@@ -39,6 +44,20 @@ export function App() {
   const activeSongId = useDemoStore((s) => s.activeSongId);
   const isPlayingSong = useDemoStore((s) => s.isPlayingSong);
   const isOtherAudioActive = useDemoStore((s) => s.isOtherAudioActive);
+  const appLockEnabled = useDemoStore((s) => s.appLockEnabled);
+  const isAppLocked = useDemoStore((s) => s.isAppLocked);
+  const lockAppNow = useDemoStore((s) => s.lockAppNow);
+
+  useEffect(() => {
+    if (!appLockEnabled) return;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        lockAppNow();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [appLockEnabled, lockAppNow]);
 
   // Persistent app-wide Mixtape audio playback (ducks cleanly when voice notes or Wrapped audio play)
   useEffect(() => {
@@ -76,7 +95,9 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <MobileFrame>
-        {showSplash ? (
+        {!previewNoticeAccepted ? (
+          <SamplePreviewNotice />
+        ) : showSplash ? (
           <SplashScreen />
         ) : spaceStatus === 'onboarding' ? (
           <OnboardingFlow />
@@ -103,6 +124,8 @@ export function App() {
           </>
         )}
 
+        <FloatingMixtapeOrb />
+
         {/* Post-Splash PWA Add to Home Screen & Contextual Per-Screen Guides */}
         <AnimatePresence>
           {(showInstallPrompt || activeOverlay === 'install-pwa') && <InstallPwaModal key="install-pwa" />}
@@ -122,8 +145,11 @@ export function App() {
           {activeOverlay === 'year-wrapped' && <YearWrappedOverlay key="year-wrapped" />}
           {activeOverlay === 'audio-scrapbook' && <AudioScrapbookDrawer key="audio-scrapbook" />}
           {activeOverlay === 'book-studio' && <BookStudioScreen key="book-studio" />}
-          {activeOverlay === 'doodle-widget' && <DoodleWidgetDrawer key="doodle-widget" />}
+          {activeOverlay === 'little-things' && <LittleThingsSheet key="little-things" />}
+          {activeOverlay === 'app-lock' && <AppLockSettingsSheet key="app-lock" />}
+          {activeOverlay === 'profile-names' && <ProfileNamesSheet key="profile-names" />}
           {activeOverlay === 'feedback-survey' && <FeedbackSurveySheet key="feedback-survey" />}
+          {isAppLocked && <AppLockShield key="app-lock-shield" />}
         </AnimatePresence>
 
         {/* Milestone Celebration Modal */}

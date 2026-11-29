@@ -23,54 +23,52 @@ interface GuideCardContent {
 
 const SCREEN_GUIDES: Record<ScreenGuideKey, GuideCardContent> = {
   home: {
-    badge: 'Welcome \u2022 Home Screen',
+    badge: 'Home',
     icon: Home,
-    title: 'What is Keepsake?',
-    intro:
-      'Keepsake is a private scrapbook app for couples to save photos, songs, and letters away from social media. Right now, you\u2019re exploring a sample couple: Elena & Julian.',
+    title: 'Welcome to Keepsake',
+    intro: 'A calm, private scrapbook for couples or best friends—away from social media.',
     items: [
-      { label: 'Newest Photo', text: 'Tap the main photo card to flip it over and read the secret note on the back.' },
-      { label: 'Thinking of You & Distance', text: 'Tap to send a quick heart alert or see how far apart you are.' },
-      { label: 'Top Bar', text: 'Use As: Julian/Elena to switch partners, Try Screens for special demos, or Feedback anytime.' },
+      { label: 'Photo Cards', text: 'Tap the photo to flip it over and read the note on the back.' },
+      { label: 'Thinking of You', text: 'Tap the heart button at top right to send a quiet ping.' },
+      { label: 'Preview Bar', text: 'Switch Julian/Elena, jump to Try Screens, or send Feedback.' },
     ],
   },
   timeline: {
-    badge: 'Timeline Screen',
+    badge: 'Timeline',
     icon: BookOpen,
-    title: 'Your Memories by Month',
+    title: 'Your Story',
     items: [
-      { label: 'Monthly Scrapbook', text: 'All your photos, voice notes, and doodles organized cleanly by month and year.' },
-      { label: 'Search & Filter', text: 'Filter by Photos, Voice, or Mixtape, or search by city or word.' },
-      { label: 'Add or Import Photos', text: 'Tap the big + button at the bottom to add a new memory or import older photos.' },
+      { label: 'By Month', text: 'All photos, voice notes, and saved letters in one clean scroll.' },
+      { label: 'Search & Filter', text: 'Filter by Photos, Voice, or Music, or search any city or word.' },
     ],
   },
   play: {
-    badge: 'Fun & Music Screen',
+    badge: 'Together',
     icon: Feather,
-    title: 'Mixtape, Letters & Couple Games',
+    title: 'Letters, Plans, Quizzes & Music',
     items: [
-      { label: 'Shared Mixtape', text: 'Press Play on your couple playlist\u2014the music keeps playing while you browse the app.' },
-      { label: 'Letters & Time Capsules', text: 'Write love notes or lock a letter until a future anniversary date.' },
-      { label: 'Quizzes & Countdowns', text: 'Rub the silver scratch-off card to reveal quiz answers, or set a trip countdown.' },
+      { label: 'Letters & Plans', text: 'Write a letter, lock a Time Capsule, or check off Bucket List plans.' },
+      { label: 'Custom Quizzes', text: 'Write your own questions and scratch off answers.' },
+      { label: 'Music', text: 'Play your mixtape—a floating disc follows you only while playing.' },
     ],
   },
   settings: {
-    badge: 'Settings & Extras',
+    badge: 'Settings',
     icon: Settings,
-    title: 'Themes, Print Book & Feedback',
+    title: 'Themes, Book, Notes & Lock',
     items: [
-      { label: 'Send Feedback (Top)', text: 'Tap Feedback & Quick Survey right at the top to share your thoughts on Google Forms!' },
-      { label: 'Change App Theme', text: 'Try all 9 themes (like Comic or Space & Moon)\u2014each changes the colors, icons, and animations.' },
-      { label: 'Book, Wrapped & Voice', text: 'Preview a printed hardcover book, watch the 2025 Year in Review, or record voice notes.' },
+      { label: 'Feedback (Top)', text: 'Share your thoughts on our quick Google Forms survey.' },
+      { label: 'Themes & Book', text: 'Try 6 distinct themes or preview 3 hardcover book layouts.' },
+      { label: 'Notes & Lock', text: 'Open your private Notes or lock the app with PIN / Face ID.' },
     ],
   },
   create: {
-    badge: 'Add a Memory',
+    badge: 'Add Memory',
     icon: Plus,
-    title: 'Save a New Moment',
+    title: 'Save a Moment',
     items: [
-      { label: 'Add Photo or Text', text: 'Pick a photo, write a title/story, and add a secret note on the back of the photo.' },
-      { label: '10-Minute Edit Rule', text: 'Just like WhatsApp, only the person who wrote a memory can edit it for 10 minutes after saving.' },
+      { label: 'Photo & Camera', text: 'Take a live photo, pick from your phone, or attach a playlist song.' },
+      { label: 'Voice Notes', text: 'Record, listen back, name it, then attach it to Timeline.' },
     ],
   },
 };

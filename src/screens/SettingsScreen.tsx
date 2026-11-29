@@ -10,23 +10,35 @@ import {
   MessageSquareHeart,
   Mic,
   Palette,
+  Shield,
   Smartphone,
+  Sparkles,
+  StickyNote,
 } from 'lucide-react';
 import { useDemoStore } from '../core/useDemoStore';
 
 export const SettingsScreen: React.FC = () => {
+  const activePersona = useDemoStore((s) => s.activePersona);
+  const profiles = useDemoStore((s) => s.profiles);
+  const spaceName = useDemoStore((s) => s.spaceName);
+  const spaceType = useDemoStore((s) => s.spaceType);
   const subscriptionTier = useDemoStore((s) => s.subscriptionTier);
   const archivedSpaces = useDemoStore((s) => s.archivedSpaces);
   const lastBackupAt = useDemoStore((s) => s.lastBackupAt);
+  const appLockEnabled = useDemoStore((s) => s.appLockEnabled);
+  const smartHintsEnabled = useDemoStore((s) => s.smartHintsEnabled);
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
+  const toggleSmartHints = useDemoStore((s) => s.toggleSmartHints);
   const openInstallPrompt = useDemoStore((s) => s.openInstallPrompt);
+
+  const curProfile = profiles[activePersona];
 
   const planLabel =
     subscriptionTier === 'couple_plus'
-      ? 'Couple Plus (Both covered)'
+      ? 'Couple Plus'
       : subscriptionTier === 'individual_plus'
         ? 'Individual Plus'
-        : 'Free Tier';
+        : 'Free Plan';
 
   const row = (
     title: string,
@@ -60,17 +72,40 @@ export const SettingsScreen: React.FC = () => {
   return (
     <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-4 pt-3 pb-8">
       <div className="border-b border-[var(--border-token)] pb-3">
-        <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--text-secondary)]">
-          Archive &amp; Preferences
-        </p>
         <h1 className="keepsake-heading text-2xl">Settings</h1>
       </div>
 
-      {/* Reviewer Feedback & Survey */}
+      {/* Profile & General Info Card */}
       <section className="space-y-2">
-        <h2 className="px-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-[var(--text-secondary)]">
-          Review &amp; Feedback
+        <h2 className="px-1 text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--text-secondary)]">
+          Profile
         </h2>
+        <button
+          type="button"
+          onClick={() => setActiveOverlay('profile-names')}
+          className="keepsake-card flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-colors hover:bg-[var(--bg-elevated)]/40"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-sm font-bold text-[var(--accent-contrast)]">
+              {(curProfile?.nickname || curProfile?.firstName || 'J').slice(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-[var(--text-primary)]">
+                {curProfile?.firstName} ({curProfile?.nickname})
+              </p>
+              <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                {spaceName} &bull; {spaceType === 'duo_friends' ? 'Best Friends' : 'Couple'}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)]">
+            Edit <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+          </span>
+        </button>
+      </section>
+
+      {/* Feedback */}
+      <section>
         <button
           type="button"
           onClick={() => setActiveOverlay('feedback-survey')}
@@ -81,94 +116,80 @@ export const SettingsScreen: React.FC = () => {
               <MessageSquareHeart className="h-4 w-4" strokeWidth={1.7} />
             </div>
             <div>
-              <p className="text-sm font-bold text-[var(--text-primary)]">Feedback &amp; Quick Survey</p>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                Tap here to open our 2-minute Google Forms survey
-              </p>
+              <p className="text-sm font-bold text-[var(--text-primary)]">Feedback &amp; Survey</p>
+              <p className="text-[11px] text-[var(--text-secondary)]">Opens our quick Google Forms survey</p>
             </div>
           </div>
           <ChevronRight className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.8} />
         </button>
       </section>
 
-      {/* Keepsakes & Print */}
+      {/* Keepsakes & Themes */}
       <section className="space-y-2">
-        <h2 className="px-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-[var(--text-secondary)]">
-          Keepsakes &amp; Print
+        <h2 className="px-1 text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--text-secondary)]">
+          Personalize &amp; Keepsakes
         </h2>
         <div className="space-y-2">
-          {row(
-            'Change App Theme',
-            'Pick styles, colors, custom icons & animations',
-            Palette,
-            () => setActiveOverlay('theme-studio')
-          )}
-          {row(
-            'Printed Hardcover Book',
-            'Turn your memories into a real printed book',
-            BookOpen,
-            () => setActiveOverlay('book-studio')
-          )}
-          {row(
-            '2025 Year in Review (Wrapped)',
-            'Watch your year recap & answer a quick trivia question',
-            Calendar,
-            () => setActiveOverlay('year-wrapped')
-          )}
-          {row(
-            'Voice Notes',
-            'Listen to or record short voice messages',
-            Mic,
-            () => setActiveOverlay('audio-scrapbook')
-          )}
+          {row('Themes', '6 distinct styles & animations', Palette, () => setActiveOverlay('theme-studio'))}
+          {row('Hardcover Book', '3 layouts & cover preview', BookOpen, () => setActiveOverlay('book-studio'))}
+          {row('Year in Review', 'Story recap & share card', Calendar, () => setActiveOverlay('year-wrapped'))}
+          {row('Voice Notes', 'Record or replay audio', Mic, () => setActiveOverlay('audio-scrapbook'))}
         </div>
       </section>
 
-      {/* Device & Privacy */}
+      {/* Private Notes, Security & App Preferences */}
       <section className="space-y-2">
-        <h2 className="px-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-[var(--text-secondary)]">
-          Device &amp; Privacy
+        <h2 className="px-1 text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--text-secondary)]">
+          Notes, Privacy &amp; Storage
         </h2>
         <div className="space-y-2">
+          {row('Notes', 'Private notepad just for you', StickyNote, () => setActiveOverlay('little-things'))}
           {row(
-            'Add to Home Screen',
-            'Install as a fullscreen phone app',
-            Smartphone,
-            () => openInstallPrompt()
+            'App Lock',
+            appLockEnabled ? 'PIN / Biometric On' : 'Protect Keepsake on this phone',
+            Shield,
+            () => setActiveOverlay('app-lock')
           )}
-          {row(
-            'Storage & Cloud Backup',
-            `Last synced ${lastBackupAt} \u2022 Export & restore`,
-            HardDrive,
-            () => setActiveOverlay('storage-backup')
-          )}
-          {row(
-            'Keepsake Plus Plan',
-            `Current: ${planLabel}`,
-            Crown,
-            () => setActiveOverlay('paywall')
-          )}
-          {row(
-            'Protected Past Vault',
-            `${archivedSpaces.length} sealed volume${archivedSpaces.length === 1 ? '' : 's'} (PIN locked)`,
-            Lock,
-            () => setActiveOverlay('past-vault')
-          )}
+
+          {/* Smart Hints Setting Toggle (Moved out of Notes) */}
+          <div className="keepsake-card flex items-center justify-between gap-3 rounded-2xl p-3.5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-primary)]">
+                <Sparkles className="h-4 w-4" strokeWidth={1.6} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">Smart Letter Hints</p>
+                <p className="text-[11px] text-[var(--text-secondary)]">Suggest saving favorites locally</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={toggleSmartHints}
+              className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
+                smartHintsEnabled
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                  : 'border border-[var(--border-token)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+              }`}
+            >
+              {smartHintsEnabled ? 'On' : 'Off'}
+            </button>
+          </div>
+
+          {row('Storage & Backup', `Last backed up: ${lastBackupAt}`, HardDrive, () => setActiveOverlay('storage-backup'))}
+          {row('Keepsake Plus', planLabel, Crown, () => setActiveOverlay('paywall'))}
+          {row('Add to Home Screen', 'Install as a phone app', Smartphone, () => openInstallPrompt())}
         </div>
       </section>
 
-      {/* Relationship Space */}
+      {/* Space Lifecycle */}
       <section className="space-y-2">
-        <h2 className="px-1 text-[10px] font-semibold tracking-[0.18em] uppercase text-[var(--text-secondary)]">
-          Relationship Space
+        <h2 className="px-1 text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--text-secondary)]">
+          Space
         </h2>
-        {row(
-          'Turn the Page',
-          'Leave space quietly \u2022 Seal or export chapter',
-          HeartCrack,
-          () => setActiveOverlay('turn-the-page'),
-          true
-        )}
+        <div className="space-y-2">
+          {row('Past Vault', `${archivedSpaces.length} saved`, Lock, () => setActiveOverlay('past-vault'))}
+          {row('Leave This Space', 'Archive, export, or leave quietly', HeartCrack, () => setActiveOverlay('turn-the-page'), true)}
+        </div>
       </section>
     </div>
   );

@@ -3,13 +3,10 @@ export type PersonaId = 'julian' | 'elena';
 export type ThemeId =
   | 'classic-paper'
   | 'evening-noir'
-  | 'goth-velvet'
-  | 'halloween'
+  | 'midnight-starlight'
   | 'comic-hero'
   | 'nature-botanical'
-  | 'sakura-rose'
-  | 'cozy-autumn'
-  | 'midnight-starlight';
+  | 'sakura-rose';
 
 export type SubscriptionTier = 'free' | 'individual_plus' | 'couple_plus';
 
@@ -32,21 +29,45 @@ export type ActiveOverlay =
   | 'year-wrapped'
   | 'audio-scrapbook'
   | 'book-studio'
-  | 'doodle-widget'
+  | 'little-things'
+  | 'app-lock'
+  | 'profile-names'
+  | 'calendar-sync'
   | 'ai-search'
   | 'feedback-survey'
   | 'install-pwa';
 
+export type GenderOption = 'female' | 'male' | 'other' | 'unspecified';
+
+export interface PersonProfile {
+  firstName: string;
+  nickname: string;
+  partnerPetName: string;
+  gender: GenderOption;
+}
+
+export interface CheatSheetNote {
+  id: string;
+  text: string;
+  source?: string;
+  createdAt: number;
+}
+
+export interface SyncedCalendarEvent {
+  id: string;
+  title: string;
+  date: string;
+  source: 'google' | 'ics';
+  selected: boolean;
+}
+
 export type ThemeMotif =
   | 'wax-seal'
   | 'candle'
-  | 'goth-rose'
-  | 'pumpkin-bat'
+  | 'moon-galaxy'
   | 'spider-comic'
   | 'fern-leaf'
-  | 'sakura-flower'
-  | 'maple-mug'
-  | 'moon-galaxy';
+  | 'sakura-flower';
 
 export interface ThemeMeta {
   id: ThemeId;
@@ -70,6 +91,10 @@ export interface MixtapeSong {
   duration: string;
   coverGradient: string;
   dedication?: string;
+  externalUrl?: string;
+  provider?: 'keepsake' | 'youtube' | 'spotify' | 'apple';
+  youtubeId?: string;
+  hasVoiceIntro?: boolean;
 }
 
 export interface MemoryItem {
@@ -85,6 +110,7 @@ export interface MemoryItem {
   photoUrl?: string;
   doodleDataUrl?: string;
   backNote?: string;
+  backStamp?: string;
   locationLabel?: string;
   weatherStamp?: string;
   distanceLabel?: string;

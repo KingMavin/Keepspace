@@ -80,8 +80,6 @@
 }
 
 [data-theme='evening-noir'] .paper-grain,
-[data-theme='goth-velvet'] .paper-grain,
-[data-theme='halloween'] .paper-grain,
 [data-theme='midnight-starlight'] .paper-grain {
   opacity: 0.045;
   mix-blend-mode: soft-light;

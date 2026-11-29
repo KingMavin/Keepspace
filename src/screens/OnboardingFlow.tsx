@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Calendar,
   Camera,
-  Check,
   Copy,
   Feather,
   Gift,
@@ -20,8 +19,11 @@ import {
 } from 'lucide-react';
 import exifr from 'exifr';
 import { InviteCelebrationOverlay } from '../components/animations/InviteCelebrationOverlay';
+import { AutoTextarea } from '../components/layout/AutoTextarea';
 import { SAMPLE_PHOTOS } from '../core/demoData';
 import { haptics } from '../core/haptics';
+import { soundEffects } from '../core/soundEffects';
+import { GenderOption } from '../core/types';
 import { useDemoStore } from '../core/useDemoStore';
 
 export const OnboardingFlow: React.FC = () => {
@@ -30,13 +32,16 @@ export const OnboardingFlow: React.FC = () => {
   const spaceType = useDemoStore((s) => s.spaceType);
   const relationshipStartDate = useDemoStore((s) => s.relationshipStartDate);
   const inviteRevoked = useDemoStore((s) => s.inviteRevoked);
+  const isSignedIn = useDemoStore((s) => s.isSignedIn);
 
   const setOnboardingStep = useDemoStore((s) => s.setOnboardingStep);
   const setSpaceDetails = useDemoStore((s) => s.setSpaceDetails);
+  const updateProfile = useDemoStore((s) => s.updateProfile);
   const completeOnboardingToHome = useDemoStore((s) => s.completeOnboardingToHome);
   const toggleInviteRevoked = useDemoStore((s) => s.toggleInviteRevoked);
   const addMemory = useDemoStore((s) => s.addMemory);
-  const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
+  const signInOneTap = useDemoStore((s) => s.signInOneTap);
+  const setGuestMode = useDemoStore((s) => s.setGuestMode);
   const showToast = useDemoStore((s) => s.showToast);
 
   // Screen 1 Auth Sheet state
@@ -47,21 +52,25 @@ export const OnboardingFlow: React.FC = () => {
 
   // Screen 2 Space Setup state
   const [yourName, setYourName] = useState('Julian');
-  const [partnerName, setPartnerName] = useState('Elena');
+  const [yourNickname, setYourNickname] = useState('Jay');
+  const [partnerNickname, setPartnerNickname] = useState('Leni');
+  const [gender, setGender] = useState<GenderOption>('male');
 
   // Screen 3 First Memory state
   const [mode, setMode] = useState<'photo' | 'text'>('photo');
   const [photoUrl, setPhotoUrl] = useState<string>(SAMPLE_PHOTOS[0].url);
-  const [exifDate, setExifDate] = useState<string>('2026-10-18');
+  const [photoDate, setPhotoDate] = useState<string>('2026-10-18');
   const [caption, setCaption] = useState('First sunset on the Montmartre steps.');
 
-  // Screen 5 Partner Gift Preview & Unwrap state
+  // Screen 5 Wax-Seal Envelope Unwrap state
+  const [sealCracking, setSealCracking] = useState(false);
   const [unwrapped, setUnwrapped] = useState(false);
   const [celebrationKey, setCelebrationKey] = useState(0);
 
   useEffect(() => {
     if (onboardingStep === 5) {
       setUnwrapped(false);
+      setSealCracking(false);
     }
   }, [onboardingStep]);
 
@@ -69,16 +78,15 @@ export const OnboardingFlow: React.FC = () => {
     e.preventDefault();
     const age = 2026 - Number(birthYear || 2020);
     if (age < 18) {
-      setAgeError('Keepsake requires users to be 18 or older.');
+      setAgeError('Keepsake is for ages 18 and older.');
       return;
     }
     setAgeError('');
+    signInOneTap('Email');
+    setAuthModalOpen(null);
     if (authModalOpen === 'signin') {
-      setAuthModalOpen(null);
       completeOnboardingToHome();
-      showToast('Signed back into Elena & Julian');
     } else {
-      setAuthModalOpen(null);
       setOnboardingStep(2);
     }
   };
@@ -92,88 +100,124 @@ export const OnboardingFlow: React.FC = () => {
       const exif = await exifr.parse(file);
       if (exif?.DateTimeOriginal) {
         const iso = new Date(exif.DateTimeOriginal).toISOString().slice(0, 10);
-        setExifDate(iso);
-        showToast(`EXIF date detected: ${iso}`);
+        setPhotoDate(iso);
+        showToast(`Original photo date found: ${iso}`);
       } else {
-        showToast('Photo loaded (no embedded EXIF date — using selected date)');
+        showToast('Photo loaded');
       }
     } catch {
       showToast('Photo attached');
     }
   };
 
+  const triggerWaxSealBreak = () => {
+    if (sealCracking || unwrapped) return;
+    setSealCracking(true);
+    haptics.success();
+    soundEffects.playTone(392, 0.45, 0.05, 'triangle', true);
+    window.setTimeout(() => {
+      setCelebrationKey((k) => k + 1);
+      setUnwrapped(true);
+      setSealCracking(false);
+    }, 1050);
+  };
+
+  const senderInitial = (yourName || 'J').slice(0, 1).toUpperCase();
+  const recipientInitial = (partnerNickname || 'L').slice(0, 1).toUpperCase();
+
   return (
-    <div className="relative flex flex-1 flex-col overflow-y-auto px-5 py-5">
-      {/* SCREEN 1: Welcome & Auth */}
+    <div className="no-scrollbar relative flex flex-1 flex-col overflow-y-auto bg-[var(--bg-primary)] px-5 py-5 text-[var(--text-primary)]">
+      {/* SCREEN 1: Guest-First Welcome & Optional 1-Tap Sign In */}
       {onboardingStep === 1 && (
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
           className="flex flex-1 flex-col justify-between py-2"
         >
           <div className="text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-token)] bg-[var(--bg-card)] px-3 py-1 text-[11px] font-semibold tracking-widest uppercase text-[var(--accent-primary)]">
-              <Lock className="h-3 w-3" /> Private Couple Space
+              <Lock className="h-3 w-3" /> Private Scrapbook
             </span>
             <h1 className="keepsake-heading mt-4 text-4xl font-semibold leading-tight">Keepsake</h1>
-            <p className="mx-auto mt-2 max-w-[260px] text-sm text-[var(--text-secondary)]">
-              A private home for the story you’re making together—on your phones, never a public feed.
+            <p className="mx-auto mt-2 max-w-[265px] text-sm leading-relaxed text-[var(--text-secondary)]">
+              A quiet space for couples and best friends—saved on your phones, away from social media.
             </p>
           </div>
 
-          {/* Looping stacked polaroid preview */}
-          <div className="relative my-6 flex h-56 items-center justify-center">
+          <div className="relative my-5 flex h-52 items-center justify-center">
             <motion.div
               animate={{ rotate: [-5, -3, -5] }}
-              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-              className="keepsake-card absolute h-48 w-44 -translate-x-8 rounded-2xl p-2"
+              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+              className="keepsake-card absolute h-44 w-40 -translate-x-8 rounded-2xl p-2"
             >
-              <img src={SAMPLE_PHOTOS[2].url} alt="Sample Big Sur" className="h-36 w-full rounded-xl object-cover" />
-              <p className="font-hand mt-1.5 text-center text-base text-[var(--text-secondary)]">Big Sur Pullout</p>
+              <img src={SAMPLE_PHOTOS[2].url} alt="Sample Big Sur" className="h-32 w-full rounded-xl object-cover" />
+              <p className="font-hand mt-1.5 text-center text-base text-[var(--text-secondary)]">Coast Drive</p>
             </motion.div>
             <motion.div
               animate={{ rotate: [4, 6, 4], y: [0, -4, 0] }}
-              transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-              className="keepsake-card relative z-10 h-52 w-48 translate-x-6 rounded-2xl p-2.5 shadow-xl"
+              transition={{ duration: 7.5, repeat: Infinity, ease: 'easeInOut' }}
+              className="keepsake-card relative z-10 h-48 w-44 translate-x-6 rounded-2xl p-2.5 shadow-xl"
             >
-              <img src={SAMPLE_PHOTOS[0].url} alt="Sample Paris" className="h-38 w-full rounded-xl object-cover" />
-              <p className="font-hand mt-1.5 text-center text-lg font-bold text-[var(--text-primary)]">
-                Golden Hour Steps ✦
-              </p>
+              <img src={SAMPLE_PHOTOS[0].url} alt="Sample Paris" className="h-36 w-full rounded-xl object-cover" />
+              <p className="font-hand mt-1 text-center text-lg font-bold text-[var(--text-primary)]">Paris Sunset</p>
             </motion.div>
           </div>
 
           <div className="space-y-2.5">
             <button
               type="button"
-              onClick={() => setAuthModalOpen('signup')}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-md active:scale-[0.99]"
+              onClick={() => {
+                setGuestMode();
+                setOnboardingStep(2);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-md transition-transform active:scale-[0.99]"
             >
-              Start a Space <ArrowRight className="h-4 w-4" />
+              Start Now (No Account Needed) <ArrowRight className="h-4 w-4" />
             </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  signInOneTap('Google');
+                  setOnboardingStep(2);
+                }}
+                className="rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+              >
+                Continue with Google
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  signInOneTap('Apple');
+                  setOnboardingStep(2);
+                }}
+                className="rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+              >
+                Continue with Apple
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setAuthModalOpen('signin')}
-              className="w-full rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-3 text-sm font-semibold text-[var(--text-primary)]"
+              className="w-full py-1.5 text-center text-xs font-semibold text-[var(--text-secondary)]"
             >
-              I already have a Space • Sign In
+              Already have a Space? Sign In with Email
             </button>
-            <div className="flex items-center justify-center gap-3 pt-1 text-[11px] text-[var(--text-secondary)]">
-              <button type="button" onClick={() => showToast('Privacy Policy: Zero ads, local-first relay, full export.')} className="underline">
-                Privacy Policy
-              </button>
-              <span>•</span>
-              <button type="button" onClick={() => showToast('18+ age verification enforced')} className="underline">
-                18+ Terms
-              </button>
-            </div>
           </div>
         </motion.div>
       )}
 
-      {/* SCREEN 2: Space Setup */}
+      {/* SCREEN 2: Names, Nickname, Gender & Space Mode */}
       {onboardingStep === 2 && (
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="flex flex-1 flex-col justify-between">
+        <motion.div
+          initial={{ opacity: 0, x: 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          className="flex flex-1 flex-col justify-between"
+        >
           <div>
             <div className="flex items-center justify-between">
               <button
@@ -187,86 +231,105 @@ export const OnboardingFlow: React.FC = () => {
               <div className="w-8" />
             </div>
 
-            <h2 className="keepsake-heading mt-5 text-2xl">Name your shared space</h2>
+            <h2 className="keepsake-heading mt-4 text-2xl">Who is this space for?</h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              You can edit everything or skip optional details anytime.
+              Add nicknames if you like — you can change anything later.
             </p>
 
-            <div className="mt-5 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <label className="block">
                   <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Your First Name</span>
                   <input
                     value={yourName}
                     onChange={(e) => setYourName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
+                    className="mt-1 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] px-3 py-2 text-xs outline-none"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Partner Name (opt.)</span>
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Your Nickname (Opt.)</span>
                   <input
-                    value={partnerName}
-                    onChange={(e) => setPartnerName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
+                    value={yourNickname}
+                    onChange={(e) => setYourNickname(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] px-3 py-2 text-xs outline-none"
                   />
                 </label>
               </div>
 
               <label className="block">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Relationship Start Date</span>
-                  <button
-                    type="button"
-                    onClick={() => setSpaceDetails({ relationshipStartDate: '' })}
-                    className="text-[11px] font-medium text-[var(--accent-primary)]"
-                  >
-                    Skip Date
-                  </button>
+                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Their Nickname / Pet Name</span>
+                <input
+                  value={partnerNickname}
+                  onChange={(e) => setPartnerNickname(e.target.value)}
+                  placeholder="e.g. Leni, Babe, Bestie..."
+                  className="mt-1 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] px-3 py-2 text-xs outline-none"
+                />
+              </label>
+
+              <div>
+                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Gender (Optional)</span>
+                <div className="mt-1 grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ['female', 'Female'],
+                      ['male', 'Male'],
+                      ['other', 'Other'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setGender(val)}
+                      className={`rounded-xl border py-1.5 text-xs font-semibold ${
+                        gender === val
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--accent-primary)]'
+                          : 'border-[var(--border-token)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
+              </div>
+
+              <label className="block">
+                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Start Date (Optional)</span>
                 <div className="relative mt-1">
-                  <Calendar className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[var(--text-secondary)]" />
+                  <Calendar className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--text-secondary)]" />
                   <input
                     type="date"
                     value={relationshipStartDate}
                     onChange={(e) => setSpaceDetails({ relationshipStartDate: e.target.value })}
-                    className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[var(--accent-primary)]"
+                    className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] py-2 pr-3 pl-9 text-xs outline-none"
                   />
                 </div>
               </label>
 
-              <div>
-                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Space Mode</span>
-                <div className="mt-1.5 grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setSpaceDetails({ spaceType: 'couple' })}
-                    className={`rounded-2xl border p-3 text-left transition ${
-                      spaceType === 'couple'
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
-                        : 'border-[var(--border-token)] bg-[var(--bg-card)]'
-                    }`}
-                  >
-                    <Heart className="h-4 w-4 text-[var(--accent-primary)]" />
-                    <p className="mt-1.5 text-xs font-bold">Romantic Couple</p>
-                    <p className="text-[10px] text-[var(--text-secondary)]">Milestones, capsules & quizzes</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSpaceDetails({ spaceType: 'duo_friends' });
-                      showToast('Best Friends / Duo slot preview enabled');
-                    }}
-                    className={`rounded-2xl border p-3 text-left transition ${
-                      spaceType === 'duo_friends'
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
-                        : 'border-[var(--border-token)] bg-[var(--bg-card)]'
-                    }`}
-                  >
-                    <Users className="h-4 w-4 text-[var(--accent-secondary)]" />
-                    <p className="mt-1.5 text-xs font-bold">Best Friends / Duo</p>
-                    <p className="text-[10px] text-[var(--text-secondary)]">Swaps labels for friendship</p>
-                  </button>
-                </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSpaceDetails({ spaceType: 'couple' })}
+                  className={`rounded-2xl border p-2.5 text-left ${
+                    spaceType === 'couple'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                      : 'border-[var(--border-token)] bg-[var(--bg-card)]'
+                  }`}
+                >
+                  <Heart className="h-4 w-4 text-[var(--accent-primary)]" />
+                  <p className="mt-1 text-xs font-bold">Couple Space</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpaceDetails({ spaceType: 'duo_friends' })}
+                  className={`rounded-2xl border p-2.5 text-left ${
+                    spaceType === 'duo_friends'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                      : 'border-[var(--border-token)] bg-[var(--bg-card)]'
+                  }`}
+                >
+                  <Users className="h-4 w-4 text-[var(--accent-secondary)]" />
+                  <p className="mt-1 text-xs font-bold">Best Friends</p>
+                </button>
               </div>
             </div>
           </div>
@@ -274,19 +337,32 @@ export const OnboardingFlow: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              setSpaceDetails({ spaceName: `${partnerName || 'Partner'} & ${yourName || 'You'}` });
+              const first = yourName.trim() || 'Julian';
+              const partner = partnerNickname.trim() || 'Elena';
+              updateProfile('julian', {
+                firstName: first,
+                nickname: yourNickname.trim() || first,
+                partnerPetName: partner,
+                gender,
+              });
+              setSpaceDetails({ spaceName: `${partner} & ${first}` });
               setOnboardingStep(3);
             }}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-md"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-md"
           >
-            Continue to First Memory <ArrowRight className="h-4 w-4" />
+            Add First Memory <ArrowRight className="h-4 w-4" />
           </button>
         </motion.div>
       )}
 
-      {/* SCREEN 3: First Memory & EXIF Quick-Pick */}
+      {/* SCREEN 3: First Memory (Plain Copy) */}
       {onboardingStep === 3 && (
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="flex flex-1 flex-col justify-between">
+        <motion.div
+          initial={{ opacity: 0, x: 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          className="flex flex-1 flex-col justify-between"
+        >
           <div>
             <div className="flex items-center justify-between">
               <button
@@ -297,18 +373,12 @@ export const OnboardingFlow: React.FC = () => {
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <span className="text-[11px] font-bold tracking-[0.14em] uppercase text-[var(--text-secondary)]">Step 2 of 3</span>
-              <button
-                type="button"
-                onClick={() => setOnboardingStep(4)}
-                className="text-xs font-semibold text-[var(--accent-primary)]"
-              >
-                Skip
-              </button>
+              <div className="w-8" />
             </div>
 
             <h2 className="keepsake-heading mt-4 text-2xl">Wrap a first memory inside</h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              So {partnerName || 'your partner'} opens a warm gift instead of an empty screen.
+              So {partnerNickname || 'they'} open a real gift instead of an empty screen.
             </p>
 
             <div className="mt-4 flex gap-2 rounded-xl bg-[var(--bg-elevated)] p-1">
@@ -319,7 +389,7 @@ export const OnboardingFlow: React.FC = () => {
                   mode === 'photo' ? 'bg-[var(--bg-card)] shadow-sm' : 'text-[var(--text-secondary)]'
                 }`}
               >
-                Photo + EXIF Date
+                Photo &amp; Date
               </button>
               <button
                 type="button"
@@ -337,22 +407,23 @@ export const OnboardingFlow: React.FC = () => {
                 <img src={photoUrl} alt="First memory" className="h-44 w-full rounded-xl object-cover" />
                 <div className="mt-2.5 flex items-center justify-between gap-2">
                   <span className="rounded-full bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)]">
-                    EXIF Date: {exifDate}
+                    Photo Date: {photoDate}
                   </span>
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-token)] px-2.5 py-1 text-[11px] font-semibold">
-                    <Camera className="h-3 w-3" /> Upload Own
+                    <Camera className="h-3 w-3" /> Pick Photo
                     <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                   </label>
                 </div>
               </div>
             )}
 
-            <textarea
+            <AutoTextarea
+              minRows={3}
+              maxHeightPx={180}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
-              rows={3}
-              placeholder="Write a personal note for your partner..."
-              className="mt-3 w-full rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] p-3 text-sm outline-none focus:border-[var(--accent-primary)]"
+              placeholder="Write a personal note for them..."
+              className="mt-3 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] p-3 text-sm leading-relaxed outline-none"
             />
           </div>
 
@@ -361,24 +432,29 @@ export const OnboardingFlow: React.FC = () => {
             onClick={() => {
               addMemory({
                 type: mode === 'photo' ? 'photo' : 'text',
-                title: 'The Memory I Wrapped for You',
+                title: 'Made For You',
                 body: caption,
-                memoryDate: exifDate,
+                memoryDate: photoDate,
                 photoUrl: mode === 'photo' ? photoUrl : undefined,
-                backNote: `Made by ${yourName} while setting up our space.`,
+                backNote: `Wrapped by ${yourNickname || yourName}.`,
               });
               setOnboardingStep(4);
             }}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-md"
           >
-            Save & Prepare Gift Link <ArrowRight className="h-4 w-4" />
+            Seal Gift Envelope <ArrowRight className="h-4 w-4" />
           </button>
         </motion.div>
       )}
 
-      {/* SCREEN 4: Privacy-Safe Gift Invite Sheet */}
+      {/* SCREEN 4: Illustrated Wax-Sealed Gift Invite Sheet */}
       {onboardingStep === 4 && (
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="flex flex-1 flex-col justify-between">
+        <motion.div
+          initial={{ opacity: 0, x: 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          className="flex flex-1 flex-col justify-between"
+        >
           <div>
             <div className="flex items-center justify-between">
               <button
@@ -392,30 +468,50 @@ export const OnboardingFlow: React.FC = () => {
               <div className="w-8" />
             </div>
 
-            <h2 className="keepsake-heading mt-4 text-2xl">Send your privacy-safe gift</h2>
+            <h2 className="keepsake-heading mt-4 text-2xl">Ready to send your gift</h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Private memories stay hidden behind encryption until {partnerName || 'your partner'} signs in and accepts.
+              Your photo stays private inside this sealed envelope until {partnerNickname || 'they'} accept it.
             </p>
 
-            <div className="keepsake-card mt-5 rounded-3xl p-5 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
-                <Gift className="h-7 w-7" />
-              </div>
-              <p className="mt-3 text-[10px] font-bold tracking-[0.14em] uppercase text-[var(--text-secondary)]">
-                Public Link Preview Only
-              </p>
-              <p className="keepsake-heading mt-1 text-lg">
-                “{yourName || 'Julian'} made a private Keepsake space for you.”
-              </p>
-              <p className="mt-2 text-xs text-[var(--text-secondary)]">
-                {inviteRevoked ? 'Link revoked — generate a new one below.' : 'Expires in 7 days • Single-use encrypted token'}
-              </p>
+            {/* Illustrated Linen Envelope Card */}
+            <div className="keepsake-card relative mt-4 overflow-hidden rounded-3xl p-5 text-center">
+              <motion.div
+                animate={{ y: [0, -3, 0] }}
+                transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
+                className="relative mx-auto flex h-32 w-full max-w-[260px] flex-col items-center justify-center rounded-2xl border border-[#D8CBB8] bg-[#F5EFE4] text-[#2B2118] shadow-inner"
+              >
+                <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 260 128" preserveAspectRatio="none">
+                  <path d="M0 0 L130 68 L260 0" fill="#ECE2D0" stroke="#D2C2AC" strokeWidth="1.2" />
+                  <path d="M0 128 L98 54 M260 128 L162 54" stroke="#D2C2AC" strokeWidth="1" fill="none" />
+                </svg>
+                <div className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-[#B44F36] text-xs font-bold text-[#FAF6EE] shadow-md ring-4 ring-[#B44F36]/20">
+                  {senderInitial}&hearts;{recipientInitial}
+                </div>
+                <p className="font-hand relative z-10 mt-2 text-lg text-[#5C4E42]">
+                  For {partnerNickname || 'You'}
+                </p>
+              </motion.div>
+
+              {!isSignedIn && (
+                <div className="mt-3 rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] p-2.5 text-left">
+                  <p className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                    Quick 1-tap sign in to generate a private share link:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => signInOneTap('Google')}
+                    className="mt-1.5 w-full rounded-lg bg-[var(--accent-primary)] py-1.5 text-[11px] font-bold text-[var(--accent-contrast)]"
+                  >
+                    Sign In with 1 Tap
+                  </button>
+                </div>
+              )}
 
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={inviteRevoked}
-                  onClick={() => showToast('Gift invite link copied to clipboard')}
+                  onClick={() => showToast('Invite link copied!')}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] py-2.5 text-xs font-semibold disabled:opacity-40"
                 >
                   <Copy className="h-3.5 w-3.5" /> Copy Link
@@ -423,7 +519,7 @@ export const OnboardingFlow: React.FC = () => {
                 <button
                   type="button"
                   disabled={inviteRevoked}
-                  onClick={() => showToast('Opened native WhatsApp / iMessage share sheet')}
+                  onClick={() => showToast('Share sheet opened')}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] py-2.5 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-40"
                 >
                   <Share2 className="h-3.5 w-3.5" /> Share Gift
@@ -434,14 +530,14 @@ export const OnboardingFlow: React.FC = () => {
             <button
               type="button"
               onClick={toggleInviteRevoked}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold text-rose-500"
+              className="mt-2 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold text-rose-500"
             >
               {inviteRevoked ? (
                 <>
-                  <RotateCcw className="h-3.5 w-3.5" /> Generate Fresh Invite Link
+                  <RotateCcw className="h-3.5 w-3.5" /> Create Fresh Link
                 </>
               ) : (
-                'Revoke Invite Link'
+                'Cancel Link'
               )}
             </button>
           </div>
@@ -456,62 +552,99 @@ export const OnboardingFlow: React.FC = () => {
               }}
               className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 py-3 text-xs font-bold text-[var(--accent-primary)]"
             >
-              <Feather className="h-4 w-4" /> Test Partner View: Open Link as {partnerName || 'Elena'} →
+              <Feather className="h-4 w-4" /> Preview Opening as {partnerNickname || 'Leni'} &rarr;
             </button>
             <button
               type="button"
               onClick={completeOnboardingToHome}
-              className="w-full rounded-2xl bg-[var(--bg-card)] py-3 text-xs font-semibold text-[var(--text-secondary)] border border-[var(--border-token)]"
+              className="w-full rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-3 text-xs font-semibold text-[var(--text-secondary)]"
             >
-              Continue to Home Waiting Screen
+              Go to Home Screen
             </button>
           </div>
         </motion.div>
       )}
 
-      {/* SCREEN 5: Partner Privacy Preview (5A) -> Gift Unwrap Animation (5B) */}
+      {/* SCREEN 5: Bespoke Illustrated Envelope & Wax-Seal Gift Unwrap */}
       {onboardingStep === 5 && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-1 flex-col justify-between py-2">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6 }}
+          className="flex flex-1 flex-col justify-between py-2"
+        >
           {!unwrapped ? (
-            <div className="flex flex-1 flex-col justify-between">
+            <div className="relative flex flex-1 flex-col items-center justify-between py-4 text-center">
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-primary)]/15 px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)]">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Privacy-Safe Consent Gate
-                </span>
-                <h2 className="keepsake-heading mt-4 text-2xl leading-snug">
-                  {yourName || 'Julian'} invited you to a private space together.
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
+                  Private Gift Invite
+                </p>
+                <h2 className="keepsake-heading mt-2 text-3xl leading-tight">
+                  {yourName || 'Julian'} sealed something for you
                 </h2>
-                <div className="keepsake-card mt-4 space-y-3 rounded-2xl p-4 text-xs text-[var(--text-secondary)]">
-                  <div className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                    <p><strong className="text-[var(--text-primary)]">Your Own Account:</strong> Never a shared password. You can edit your own entries for 10 minutes.</p>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                    <p><strong className="text-[var(--text-primary)]">Local-First Privacy:</strong> Photos and notes live on your phones, with silent exit anytime.</p>
-                  </div>
-                </div>
               </div>
 
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.success();
-                    setCelebrationKey((k) => k + 1);
-                    setUnwrapped(true);
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-lg"
+              {/* Full Interactive Illustrated Stationery Envelope */}
+              <div className="relative my-4 flex w-full max-w-[300px] flex-col items-center">
+                <motion.div
+                  animate={
+                    sealCracking
+                      ? { scale: [1, 1.04, 1.02], y: [0, -6, -2] }
+                      : { y: [0, -5, 0] }
+                  }
+                  transition={
+                    sealCracking
+                      ? { duration: 1.0, ease: 'easeInOut' }
+                      : { duration: 5.5, repeat: Infinity, ease: 'easeInOut' }
+                  }
+                  className="relative flex h-64 w-full flex-col items-center justify-between overflow-hidden rounded-3xl border-2 border-[#D4C3AA] bg-[#FAF4E8] p-5 text-[#2B2118] shadow-2xl"
                 >
-                  <Gift className="h-4 w-4" /> Accept & Unwrap Keepsake
-                </button>
+                  {/* Animated Top Envelope Flap */}
+                  <motion.svg
+                    animate={sealCracking ? { y: -18, opacity: 0.65 } : { y: 0, opacity: 1 }}
+                    transition={{ duration: 0.85, ease: 'easeOut' }}
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    viewBox="0 0 300 256"
+                  >
+                    <path d="M18 236 Q45 196 78 176 M32 220 Q25 202 14 198" stroke="#8C5B3E" strokeWidth="1.5" fill="none" opacity="0.25" />
+                    <path d="M282 236 Q255 196 222 176 M268 220 Q275 202 286 198" stroke="#8C5B3E" strokeWidth="1.5" fill="none" opacity="0.25" />
+                    <path d="M0 0 L150 118 L300 0" fill="#EFE4D2" stroke="#CDBBA1" strokeWidth="1.4" />
+                  </motion.svg>
+
+                  <p className="font-hand relative z-10 mt-1 text-2xl text-[#6E4730]">
+                    For {partnerNickname || 'Leni'}
+                  </p>
+
+                  {/* Clickable Embossed Wax Seal */}
+                  <motion.button
+                    type="button"
+                    onClick={triggerWaxSealBreak}
+                    animate={sealCracking ? { scale: [1, 1.18, 0.85], opacity: [1, 1, 0] } : { scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.9, ease: 'easeInOut' }}
+                    className="group relative z-10 flex h-20 w-20 flex-col items-center justify-center rounded-full bg-[#B44F36] text-[#FAF6EE] shadow-xl ring-8 ring-[#B44F36]/15 transition-transform active:scale-95"
+                  >
+                    <Gift className="h-6 w-6 transition-transform duration-300 group-hover:scale-110" />
+                    <span className="mt-0.5 text-[9px] font-bold uppercase tracking-widest">Open</span>
+                  </motion.button>
+
+                  <p className="relative z-10 text-[10px] font-semibold uppercase tracking-widest text-[#7D6A58]">
+                    {sealCracking ? 'Unwrapping your keepsake...' : 'Tap wax seal to unwrap'}
+                  </p>
+                </motion.div>
+              </div>
+
+              <div className="w-full space-y-2">
+                <p className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                  Your own private account &bull; Leave or decline anytime
+                </p>
                 <button
                   type="button"
                   onClick={() => {
                     setOnboardingStep(1);
-                    showToast('Declined quietly — no alert sent to inviter');
+                    showToast('Declined quietly — nothing sent back');
                   }}
-                  className="w-full py-2.5 text-xs font-semibold text-[var(--text-secondary)]"
+                  className="block w-full py-1.5 text-xs font-semibold text-[var(--text-secondary)]"
                 >
                   Decline Privately
                 </button>
@@ -521,13 +654,13 @@ export const OnboardingFlow: React.FC = () => {
             <motion.div
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+              transition={{ type: 'spring', stiffness: 120, damping: 20 }}
               className="relative flex flex-1 flex-col justify-between"
             >
               <InviteCelebrationOverlay triggerKey={celebrationKey} />
 
               <div className="text-center">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-start">
                   <button
                     type="button"
                     onClick={() => {
@@ -536,56 +669,37 @@ export const OnboardingFlow: React.FC = () => {
                     }}
                     className="inline-flex items-center gap-1 rounded-full border border-[var(--border-token)] bg-[var(--bg-card)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)]"
                   >
-                    <PartyPopper className="h-3 w-3" /> Replay Fanfare
-                  </button>
-                  <button
-                    type="button"
-                    onClick={completeOnboardingToHome}
-                    className="rounded-full border border-[var(--border-token)] px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)]"
-                  >
-                    Skip Animation
+                    <PartyPopper className="h-3 w-3" /> Replay
                   </button>
                 </div>
                 <p className="font-hand mt-3 text-2xl text-[var(--accent-primary)]">Welcome to {spaceName}</p>
                 <h2 className="keepsake-heading mt-1 text-2xl">{yourName || 'Julian'} started this for you</h2>
 
                 <motion.div
-                  initial={{ y: 24, opacity: 0 }}
+                  initial={{ y: 28, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.25, type: 'spring', stiffness: 240, damping: 22 }}
+                  transition={{ delay: 0.35, duration: 0.8, ease: 'easeOut' }}
                   className="polaroid-frame mt-5 overflow-hidden rounded-2xl p-3 text-left"
                 >
                   {mode === 'photo' && <img src={photoUrl} alt="Unwrapped gift" className="h-48 w-full rounded-xl object-cover" />}
-                  <p className="font-hand mt-3 text-xl text-[var(--text-primary)]">“{caption}”</p>
-                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{exifDate} • First Memory</p>
+                  <p className="font-hand mt-3 text-xl text-[var(--text-primary)]">&ldquo;{caption}&rdquo;</p>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{photoDate} &bull; First Memory</p>
                 </motion.div>
               </div>
 
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    completeOnboardingToHome();
-                    setActiveOverlay('batch-backfill');
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)]"
-                >
-                  <Feather className="h-4 w-4" /> Batch Backfill Old Photos (EXIF)
-                </button>
-                <button
-                  type="button"
-                  onClick={completeOnboardingToHome}
-                  className="w-full rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-3 text-xs font-semibold"
-                >
-                  Go to Home Dashboard
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={completeOnboardingToHome}
+                className="w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-lg"
+              >
+                Enter Our Space
+              </button>
             </motion.div>
           )}
         </motion.div>
       )}
 
-      {/* Auth + 18+ Age Gate Modal */}
+      {/* Email Sign In / Age Modal */}
       <AnimatePresence>
         {authModalOpen && (
           <motion.div
@@ -599,24 +713,16 @@ export const OnboardingFlow: React.FC = () => {
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 320, damping: 30 }}
               className="w-full rounded-t-3xl border-t border-[var(--border-token)] bg-[var(--bg-card)] p-5 pb-8"
             >
               <div className="flex items-center justify-between">
                 <h3 className="keepsake-heading text-xl">
-                  {authModalOpen === 'signup' ? 'Create Your Account' : 'Sign In to Keepsake'}
+                  {authModalOpen === 'signup' ? 'Create Account' : 'Sign In with Email'}
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(null)}
-                  className="text-xs font-semibold text-[var(--text-secondary)]"
-                >
+                <button type="button" onClick={() => setAuthModalOpen(null)} className="text-xs font-semibold text-[var(--text-secondary)]">
                   Close
                 </button>
               </div>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Individual credentials protect each partner’s privacy.
-              </p>
 
               <div className="mt-4 space-y-3">
                 <label className="block">
@@ -635,7 +741,7 @@ export const OnboardingFlow: React.FC = () => {
 
                 {authModalOpen === 'signup' && (
                   <label className="block">
-                    <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Birth Year (18+ Verification)</span>
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Birth Year (18+)</span>
                     <input
                       type="number"
                       min="1920"
@@ -649,11 +755,8 @@ export const OnboardingFlow: React.FC = () => {
                 {ageError && <p className="text-xs font-semibold text-rose-500">{ageError}</p>}
               </div>
 
-              <button
-                type="submit"
-                className="mt-5 w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)]"
-              >
-                {authModalOpen === 'signup' ? 'Verify Age & Continue' : 'Sign In'}
+              <button type="submit" className="mt-5 w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)]">
+                Continue
               </button>
             </motion.form>
           </motion.div>

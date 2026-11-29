@@ -18,6 +18,7 @@ export const MobileFrame: React.FC<Props> = ({ children }) => {
     <div className="flex min-h-[100dvh] w-full items-center justify-center bg-[#181512] sm:py-4">
       <div
         data-theme={themeId}
+        style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}
         className="relative flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-2xl sm:h-[870px] sm:max-h-[94dvh] sm:rounded-[40px] sm:border-[6px] sm:border-[#2C2622]"
       >
         <div aria-hidden="true" className="paper-grain pointer-events-none absolute inset-0 z-[15]" />

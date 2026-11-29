@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { soundEffects } from '../../core/soundEffects';
 
 interface Props {
   triggerKey: number;
@@ -23,18 +24,20 @@ const COLORS = ['#FDE047', '#E11D48', '#38BDF8', '#34D399', '#F472B6', '#FB923C'
 export const InviteCelebrationOverlay: React.FC<Props> = ({ triggerKey }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Deterministic vector confetti & glitter shower emitted from left/right trumpet bells
+  // Deterministic vector confetti & glitter shower emitted from all 4 trumpet bells
   const vectorBursts = useMemo(
     () =>
-      Array.from({ length: 32 }, (_, i) => {
+      Array.from({ length: 36 }, (_, i) => {
         const fromLeft = i % 2 === 0;
+        const isLower = Math.floor(i / 2) % 2 === 1;
         const spreadX = 36 + ((i * 29) % 210);
-        const arcPeakY = -48 - ((i * 19) % 110);
-        const fallY = 140 + ((i * 37) % 260);
+        const arcPeakY = -48 - ((i * 19) % 100);
+        const fallY = 140 + ((i * 37) % 240);
         return {
           id: i,
           fromLeft,
           startX: fromLeft ? 44 : 336,
+          startY: isLower ? 280 : 125,
           endX: fromLeft ? 44 + spreadX : 336 - spreadX,
           peakY: arcPeakY,
           fallY,
@@ -49,38 +52,8 @@ export const InviteCelebrationOverlay: React.FC<Props> = ({ triggerKey }) => {
   );
 
   useEffect(() => {
-    // Gentle fanfare chord via Web Audio API
-    try {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AC) {
-        const ctx = new AC();
-        if (ctx.state === 'suspended') ctx.resume().catch(() => undefined);
-        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.value = freq;
-          const start = ctx.currentTime + i * 0.1;
-          gain.gain.setValueAtTime(0.001, start);
-          gain.gain.linearRampToValueAtTime(0.075, start + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
-          osc.connect(gain).connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + 0.6);
-        });
-        setTimeout(() => {
-          try {
-            ctx.close();
-          } catch {
-            // ignore
-          }
-        }, 1200);
-      }
-    } catch {
-      // ignore audio blocks
-    }
+    // Gentle fanfare chord via shared singleton Web Audio context
+    soundEffects.playChord([523.25, 659.25, 783.99, 1046.5], 0.1, 0.55, 0.075, 'triangle', true);
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -91,12 +64,14 @@ export const InviteCelebrationOverlay: React.FC<Props> = ({ triggerKey }) => {
     canvas.width = parent?.clientWidth || 390;
     canvas.height = parent?.clientHeight || 760;
 
-    // 90 confetti + glitter particles firing cleanly from both side trumpets
-    const pieces: ConfettiPiece[] = Array.from({ length: 90 }, (_, i) => {
+    // 100 confetti + glitter particles firing cleanly from all 4 side trumpets
+    const pieces: ConfettiPiece[] = Array.from({ length: 100 }, (_, i) => {
       const fromLeft = i % 2 === 0;
+      const isLower = Math.floor(i / 2) % 2 === 1;
+      const originY = isLower ? canvas.height * 0.37 : canvas.height * 0.15;
       return {
         x: fromLeft ? 48 : canvas.width - 48,
-        y: canvas.height * 0.24 + (Math.random() - 0.5) * 24,
+        y: originY + (Math.random() - 0.5) * 20,
         vx: (fromLeft ? 1 : -1) * (2.6 + Math.random() * 5.8),
         vy: -4.2 - Math.random() * 6.4,
         w: 6 + Math.random() * 6,
@@ -116,13 +91,13 @@ export const InviteCelebrationOverlay: React.FC<Props> = ({ triggerKey }) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       for (const p of pieces) {
-        p.vy += 0.2;
-        p.vx *= 0.986;
+        p.vy += 0.11;
+        p.vx *= 0.99;
         p.x += p.vx;
         p.y += p.vy;
-        p.rot += p.vRot;
+        p.rot += p.vRot * 0.65;
 
-        const fade = frame > 145 ? Math.max(0, 1 - (frame - 145) / 65) : 1;
+        const fade = frame > 220 ? Math.max(0, 1 - (frame - 220) / 90) : 1;
         if (fade <= 0) continue;
 
         ctx.save();
@@ -145,7 +120,7 @@ export const InviteCelebrationOverlay: React.FC<Props> = ({ triggerKey }) => {
         ctx.restore();
       }
 
-      if (frame < 210) {
+      if (frame < 310) {
         raf = requestAnimationFrame(render);
       } else {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -165,15 +140,15 @@ export const InviteCelebrationOverlay: React.FC<Props> = ({ triggerKey }) => {
       {vectorBursts.map((b) => (
         <motion.div
           key={b.id}
-          initial={{ x: b.startX, y: 185, scale: 0.4, opacity: 1, rotate: 0 }}
+          initial={{ x: b.startX, y: b.startY, scale: 0.4, opacity: 1, rotate: 0 }}
           animate={{
             x: [b.startX, (b.startX + b.endX) / 2, b.endX],
-            y: [185, 185 + b.peakY, 185 + b.fallY],
+            y: [b.startY, b.startY + b.peakY, b.startY + b.fallY],
             scale: [0.5, 1.15, 0.85],
             opacity: [0, 1, 1, 0],
             rotate: b.rot,
           }}
-          transition={{ duration: 2.3, delay: b.delay, times: [0, 0.25, 0.78, 1], ease: 'easeOut' }}
+          transition={{ duration: 3.9, delay: b.delay * 1.4, times: [0, 0.28, 0.78, 1], ease: 'easeOut' }}
           className="absolute top-0 left-0"
         >
           {b.isGlitter ? (
@@ -189,35 +164,35 @@ export const InviteCelebrationOverlay: React.FC<Props> = ({ triggerKey }) => {
         </motion.div>
       ))}
 
-      {/* Left Edge Golden Fanfare Trumpet */}
-      <motion.div
-        initial={{ x: -85, y: 0, rotate: -26, opacity: 0 }}
-        animate={{ x: [-85, -2, -6], rotate: [-26, -8, -12], opacity: [0, 1, 1, 0] }}
-        transition={{ duration: 2.7, times: [0, 0.14, 0.8, 1] }}
-        className="absolute top-[22%] left-0"
-      >
-        <svg viewBox="0 0 96 68" className="h-20 w-24 drop-shadow-lg">
-          <path d="M6 38 L58 28 L82 10 L82 54 L58 38 L6 44 Z" fill="#F59E0B" stroke="#78350F" strokeWidth="2" />
-          <ellipse cx="82" cy="32" rx="6" ry="22" fill="#FDE047" stroke="#78350F" strokeWidth="1.8" />
-          <path d="M36 40 L36 62 L46 56 L56 62 L56 38 Z" fill="#E11D48" stroke="#881337" strokeWidth="1.5" />
-          <path d="M88 20 Q94 32 88 44" stroke="#FDE047" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-        </svg>
-      </motion.div>
-
-      {/* Right Edge Golden Fanfare Trumpet */}
-      <motion.div
-        initial={{ x: 85, y: 0, rotate: 26, opacity: 0 }}
-        animate={{ x: [85, 2, 6], rotate: [26, 8, 12], opacity: [0, 1, 1, 0] }}
-        transition={{ duration: 2.7, times: [0, 0.14, 0.8, 1] }}
-        className="absolute top-[22%] right-0"
-      >
-        <svg viewBox="0 0 96 68" className="h-20 w-24 -scale-x-100 drop-shadow-lg">
-          <path d="M6 38 L58 28 L82 10 L82 54 L58 38 L6 44 Z" fill="#F59E0B" stroke="#78350F" strokeWidth="2" />
-          <ellipse cx="82" cy="32" rx="6" ry="22" fill="#FDE047" stroke="#78350F" strokeWidth="1.8" />
-          <path d="M36 40 L36 62 L46 56 L56 62 L56 38 Z" fill="#38BDF8" stroke="#075985" strokeWidth="1.5" />
-          <path d="M88 20 Q94 32 88 44" stroke="#FDE047" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-        </svg>
-      </motion.div>
+      {/* 4 Golden Fanfare Trumpets: 2 stacked on Left, 2 stacked on Right with space between */}
+      {[
+        { side: 'left', topClass: 'top-[11%]', delay: 0, ribbon: '#E11D48', stroke: '#881337' },
+        { side: 'left', topClass: 'top-[34%]', delay: 0.14, ribbon: '#38BDF8', stroke: '#075985' },
+        { side: 'right', topClass: 'top-[11%]', delay: 0.06, ribbon: '#38BDF8', stroke: '#075985' },
+        { side: 'right', topClass: 'top-[34%]', delay: 0.2, ribbon: '#E11D48', stroke: '#881337' },
+      ].map((t, idx) => {
+        const isLeft = t.side === 'left';
+        return (
+          <motion.div
+            key={idx}
+            initial={{ x: isLeft ? -85 : 85, y: 0, rotate: isLeft ? -26 : 26, opacity: 0 }}
+            animate={{
+              x: isLeft ? [-85, -2, -6] : [85, 2, 6],
+              rotate: isLeft ? [-26, -8, -12] : [26, 8, 12],
+              opacity: [0, 1, 1, 0],
+            }}
+            transition={{ duration: 4.2, delay: t.delay, times: [0, 0.18, 0.82, 1], ease: 'easeInOut' }}
+            className={`absolute ${t.topClass} ${isLeft ? 'left-0' : 'right-0'}`}
+          >
+            <svg viewBox="0 0 96 68" className={`h-16 w-20 drop-shadow-lg ${isLeft ? '' : '-scale-x-100'}`}>
+              <path d="M6 38 L58 28 L82 10 L82 54 L58 38 L6 44 Z" fill="#F59E0B" stroke="#78350F" strokeWidth="2" />
+              <ellipse cx="82" cy="32" rx="6" ry="22" fill="#FDE047" stroke="#78350F" strokeWidth="1.8" />
+              <path d="M36 40 L36 62 L46 56 L56 62 L56 38 Z" fill={t.ribbon} stroke={t.stroke} strokeWidth="1.5" />
+              <path d="M88 20 Q94 32 88 44" stroke="#FDE047" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+            </svg>
+          </motion.div>
+        );
+      })}
     </div>
   );
 };

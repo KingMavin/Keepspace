@@ -70,13 +70,13 @@ export const PaywallSheet: React.FC = () => {
 
           <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-secondary)]">
             <li className="flex items-center gap-2">
-              <Check className="h-3.5 w-3.5 text-emerald-500" /> All 9 Reading Appearances &amp; Paper Motion for <strong>BOTH</strong> partners
+              <Check className="h-3.5 w-3.5 text-emerald-500" /> <strong>Unlimited</strong> HD photos, voice notes &amp; Time Capsules (Free: 15 photos, 5 voice, 1 capsule)
             </li>
             <li className="flex items-center gap-2">
-              <Check className="h-3.5 w-3.5 text-emerald-500" /> Automatic Encrypted Cloud Vault Backup &amp; new phone restore
+              <Check className="h-3.5 w-3.5 text-emerald-500" /> All 6 themes &amp; animations for <strong>BOTH</strong> partners
             </li>
             <li className="flex items-center gap-2">
-              <Check className="h-3.5 w-3.5 text-emerald-500" /> Unlimited Photo Roll Imports, Voice Letters &amp; Linen Prints
+              <Check className="h-3.5 w-3.5 text-emerald-500" /> Automatic Encrypted Cloud Vault Backup &amp; Hardcover Book PDF exports
             </li>
           </ul>
 

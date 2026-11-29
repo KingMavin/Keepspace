@@ -15,7 +15,7 @@ export const ThemeStudioScreen: React.FC = () => {
   const toggleAtmosphere = useDemoStore((s) => s.toggleAtmosphere);
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
 
-  const activeTheme = themesByPersona[activePersona];
+  const activeTheme = themesByPersona[activePersona] ?? 'classic-paper';
   const selectedMeta = THEMES.find((t) => t.id === activeTheme) ?? THEMES[0];
   const hasPlus = subscriptionTier !== 'free';
 
@@ -34,44 +34,34 @@ export const ThemeStudioScreen: React.FC = () => {
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.6} /> Back
         </button>
-        <h2 className="keepsake-heading text-lg">Theme Studio</h2>
+        <h2 className="keepsake-heading text-lg">Themes</h2>
         <button
           type="button"
           onClick={toggleAtmosphere}
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-            atmosphereEnabled ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+            atmosphereEnabled
+              ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+              : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
           }`}
         >
           <Feather className="h-3 w-3" strokeWidth={1.6} /> Motion {atmosphereEnabled ? 'On' : 'Off'}
         </button>
       </div>
 
-      <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-8">
         {/* Live Preview Card */}
         <div className="keepsake-card rounded-2xl p-4">
-          <div className="flex items-center justify-between gap-2 text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--text-secondary)]">
-            <span className="truncate">{selectedMeta.issueTag}</span>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="keepsake-heading text-xl">{selectedMeta.name}</h3>
             <ThemeMotifBadge motif={selectedMeta.motif} label={selectedMeta.badgeSymbol} />
           </div>
-          <h3 className="keepsake-heading mt-2 text-2xl">{selectedMeta.heroSectionLabel}</h3>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">{selectedMeta.vibe}</p>
-          <p className="font-hand mt-2 text-xl text-[var(--accent-primary)]">
-            &ldquo;{selectedMeta.particleLabel}&rdquo;
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="rounded-full bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]">
-              {selectedMeta.pulseLabel}
-            </span>
-            <span className="rounded-full border border-[var(--border-token)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold">
-              {activePersona === 'julian' ? 'Julian' : 'Elena'} Only
-            </span>
-          </div>
         </div>
 
-        {/* All 9 Themes List */}
+        {/* All 6 Distinct Themes */}
         <div className="space-y-2.5">
           {THEMES.map((t) => {
-            const selected = activeTheme === t.id;
+            const selected = selectedMeta.id === t.id;
             const locked = t.tier === 'plus' && !hasPlus;
             return (
               <div
@@ -130,7 +120,7 @@ export const ThemeStudioScreen: React.FC = () => {
             onClick={() => setActiveOverlay('paywall')}
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)] shadow-md"
           >
-            <Crown className="h-4 w-4" /> Unlock All Plus Themes (Keepsake Plus)
+            <Crown className="h-4 w-4" /> Unlock All Plus Themes
           </button>
         )}
       </div>

@@ -1,77 +1,60 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Archive,
   Award,
   BookOpen,
+  Calendar as CalendarIcon,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Compass,
   Disc3,
+  ExternalLink,
   Eye,
-  Feather,
   HelpCircle,
+  Link2,
+  ListChecks,
   Lock,
-  Music,
+  Mic,
   Pause,
+  PenLine,
   Play,
-  Plus,
   SkipBack,
   SkipForward,
+  Sparkles,
   Timer,
+  Upload,
   Volume2,
+  X,
 } from 'lucide-react';
 import { ScratchCardCanvas } from '../components/animations/ScratchCardCanvas';
-import { ThemeMotifBadge } from '../components/animations/ThemeMotifBadge';
-import { THEMES } from '../core/demoData';
+import { AutoTextarea } from '../components/layout/AutoTextarea';
 import { haptics } from '../core/haptics';
 import { mixtapeAudio } from '../core/mixtapeAudio';
 import { useDemoStore } from '../core/useDemoStore';
 
-type SubTab = 'mixtape' | 'letters' | 'countdowns' | 'quizzes' | 'capsules' | 'bucket';
+type MainSection = 'letters' | 'plans' | 'quizzes' | 'music';
+type ComposerKind = 'mixtape' | 'letters' | 'countdowns' | 'quizzes' | 'bucket' | null;
 
-const THOUGHT_STARTERS: Record<'letters' | 'quizzes' | 'capsules', Array<{ a: string; b: string; c: string }>> = {
-  letters: [
-    {
-      a: 'What felt quiet this week',
-      b: 'Open this when the week feels too loud—remembering our slow Sunday morning.',
-      c: 'A quiet appreciation',
-    },
-    {
-      a: 'A small thing you did',
-      b: 'I noticed how gently you checked in before my commute. Still smiling about it.',
-      c: 'Tiny kindness',
-    },
-  ],
-  quizzes: [
-    {
-      a: 'Which corner booth did we claim in Soho during the downpour?',
-      b: 'The booth by the fogged window with almond croissants',
-      c: 'Loser brings Sunday coffee',
-    },
-    {
-      a: 'What song was playing when we pulled off Highway 1?',
-      b: 'Texas Sun — Khruangbin & Leon Bridges',
-      c: 'Winner picks tonight’s film',
-    },
-  ],
-  capsules: [
-    {
-      a: 'For us next autumn',
-      b: 'Open this when the week feels too loud and read how excited we were for Kyoto.',
-      c: '2027-10-15',
-    },
-    {
-      a: 'One year from tonight',
-      b: 'I hope we are reading this with mugs of tea on the porch.',
-      c: '2027-11-20',
-    },
-  ],
-};
+function detectLocalHint(text: string): string | null {
+  const lower = text.toLowerCase();
+  const triggers = ['favorite', 'favourite', 'loves ', 'really want', 'iced oat', 'almond croissant', 'tulip', 'size '];
+  const matched = triggers.find((t) => lower.includes(t));
+  if (!matched) return null;
+  const sentences = text.split(/[.!?]/).map((s) => s.trim()).filter(Boolean);
+  return sentences.find((s) => s.toLowerCase().includes(matched)) ?? sentences[0] ?? null;
+}
 
 export const PlayAndLettersScreen: React.FC = () => {
-  const [subTab, setSubTab] = useState<SubTab>('mixtape');
+  const [section, setSection] = useState<MainSection>('letters');
+  const [plansView, setPlansView] = useState<'list' | 'calendar'>('list');
+  const [calSyncOpen, setCalSyncOpen] = useState(false);
+  const [calMonthOffset, setCalMonthOffset] = useState(0);
+  const [selectedDay, setSelectedDay] = useState<string | null>('2026-12-18');
+
   const activePersona = useDemoStore((s) => s.activePersona);
-  const themesByPersona = useDemoStore((s) => s.themesByPersona);
+  const memories = useDemoStore((s) => s.memories);
   const letters = useDemoStore((s) => s.letters);
   const countdowns = useDemoStore((s) => s.countdowns);
   const quizzes = useDemoStore((s) => s.quizzes);
@@ -82,6 +65,9 @@ export const PlayAndLettersScreen: React.FC = () => {
   const isPlayingSong = useDemoStore((s) => s.isPlayingSong);
   const isOtherAudioActive = useDemoStore((s) => s.isOtherAudioActive);
   const mixtapeElapsedSec = useDemoStore((s) => s.mixtapeElapsedSec);
+  const smartHintsEnabled = useDemoStore((s) => s.smartHintsEnabled);
+  const dismissedHintIds = useDemoStore((s) => s.dismissedHintIds);
+  const calendarEvents = useDemoStore((s) => s.calendarEvents);
 
   const togglePlaySong = useDemoStore((s) => s.togglePlaySong);
   const setMixtapeElapsedSec = useDemoStore((s) => s.setMixtapeElapsedSec);
@@ -97,26 +83,41 @@ export const PlayAndLettersScreen: React.FC = () => {
   const toggleBucketItem = useDemoStore((s) => s.toggleBucketItem);
   const addBucketItem = useDemoStore((s) => s.addBucketItem);
   const promoteBucketToMemory = useDemoStore((s) => s.promoteBucketToMemory);
+  const addCheatSheetNote = useDemoStore((s) => s.addCheatSheetNote);
+  const dismissSmartHint = useDemoStore((s) => s.dismissSmartHint);
+  const toggleCalendarEvent = useDemoStore((s) => s.toggleCalendarEvent);
+  const addCalendarEvent = useDemoStore((s) => s.addCalendarEvent);
   const showToast = useDemoStore((s) => s.showToast);
 
-  // Compose drawers
-  const [composerOpen, setComposerOpen] = useState<SubTab | null>(null);
+  // Composer sheet state
+  const [composerOpen, setComposerOpen] = useState<ComposerKind>(null);
   const [textA, setTextA] = useState('');
   const [textB, setTextB] = useState('');
   const [textC, setTextC] = useState('');
+  const [musicLink, setMusicLink] = useState('');
+  const [hasVoiceIntro, setHasVoiceIntro] = useState(false);
+  const [isCapsuleLock, setIsCapsuleLock] = useState(false);
   const [isMystery, setIsMystery] = useState(false);
-  const [starterIdx, setStarterIdx] = useState(0);
-
-  const activeThemeId = themesByPersona[activePersona] ?? 'classic-paper';
-  const themeMeta = THEMES.find((t) => t.id === activeThemeId) ?? THEMES[0];
 
   const activeIdx = Math.max(0, mixtape.findIndex((s) => s.id === activeSongId));
   const currentSong = mixtape[activeIdx] ?? mixtape[0];
 
   const [barHeights, setBarHeights] = useState<number[]>(() =>
-    mixtapeAudio.getCalmWaveHeights(32, 0, false)
+    mixtapeAudio.getCalmWaveHeights(28, 0, false)
   );
-  const totalSec = 252; // 04:12 baseline track runtime
+  const totalSec = 252;
+
+  useEffect(() => {
+    const active = isPlayingSong && !isOtherAudioActive;
+    if (!active) {
+      setBarHeights(mixtapeAudio.getCalmWaveHeights(28, 0, false));
+      return;
+    }
+    const id = window.setInterval(() => {
+      setBarHeights(mixtapeAudio.getCalmWaveHeights(28, performance.now(), true));
+    }, 65);
+    return () => window.clearInterval(id);
+  }, [isPlayingSong, isOtherAudioActive]);
 
   const formatTime = (s: number) => {
     const mins = Math.floor(s / 60);
@@ -124,47 +125,67 @@ export const PlayAndLettersScreen: React.FC = () => {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  // Smooth, calm ocean-wave bar movement synchronized with app-wide Mixtape state
-  useEffect(() => {
-    const active = isPlayingSong && !isOtherAudioActive;
-    if (!active) {
-      setBarHeights(mixtapeAudio.getCalmWaveHeights(32, 0, false));
-      return;
-    }
-
-    const id = window.setInterval(() => {
-      setBarHeights(mixtapeAudio.getCalmWaveHeights(32, performance.now(), true));
-    }, 65);
-    return () => window.clearInterval(id);
-  }, [isPlayingSong, isOtherAudioActive]);
-
   const stepTrack = (delta: number) => {
     if (!mixtape.length) return;
     const nextIdx = (activeIdx + delta + mixtape.length) % mixtape.length;
     haptics.light();
-    togglePlaySong(mixtape[nextIdx].id);
-    if (!isPlayingSong) {
-      // Switch and start playing cleanly
-      useDemoStore.setState({ activeSongId: mixtape[nextIdx].id, isPlayingSong: true });
+    useDemoStore.setState({ activeSongId: mixtape[nextIdx].id, isPlayingSong: true });
+  };
+
+  const calBase = useMemo(() => new Date(2026, 11 + calMonthOffset, 1), [calMonthOffset]);
+  const calYear = calBase.getFullYear();
+  const calMonth = calBase.getMonth();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const startWeekday = calBase.getDay();
+  const monthTitle = calBase.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+  const markedDates = useMemo(() => {
+    const map = new Map<string, string[]>();
+    const addMark = (d: string, label: string) => {
+      const existing = map.get(d) ?? [];
+      map.set(d, [...existing, label]);
+    };
+    memories.forEach((m) => addMark(m.memoryDate, `Memory: ${m.title}`));
+    countdowns.forEach((c) => {
+      const hidden = c.isMystery && !c.isRevealed && c.authorId !== activePersona;
+      addMark(c.targetDate, `Countdown: ${hidden ? 'Surprise' : c.title}`);
+    });
+    calendarEvents.filter((e) => e.selected).forEach((e) => addMark(e.date, e.title));
+    return map;
+  }, [memories, countdowns, calendarEvents, activePersona]);
+
+  const handleIcsUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      const summary = txt.match(/SUMMARY:(.+)/)?.[1]?.trim() || file.name.replace(/\.ics$/i, '');
+      const dtRaw = txt.match(/DTSTART[^:]*:(\d{4})(\d{2})(\d{2})/);
+      const date = dtRaw ? `${dtRaw[1]}-${dtRaw[2]}-${dtRaw[3]}` : '2026-12-20';
+      addCalendarEvent(summary, date, 'ics');
+    } catch {
+      showToast('Could not read .ics file');
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (composerOpen === 'mixtape') {
-      addMixtapeSong(
-        textA || 'Late Night Vinyl',
-        textB || 'Our Shared Record',
-        textC || 'Saved for quiet evenings together.'
-      );
+      addMixtapeSong(textA || 'Late Night Song', textB || 'Shared Track', textC || '', musicLink, hasVoiceIntro);
     } else if (composerOpen === 'letters') {
-      addLetter(textA || 'Thinking of you tonight', textB || 'Leaving this letter here for morning.', textC || undefined);
+      if (isCapsuleLock) {
+        addCapsule(textA || 'Anniversary Letter', textB || 'Opening this later.', textC || '2027-11-20', true);
+      } else {
+        addLetter(textA || 'Thinking of you', textB || 'Leaving this note for you.');
+      }
     } else if (composerOpen === 'countdowns') {
       addCountdown(textA || 'Weekend Getaway', textB || '2026-12-28', isMystery, '');
     } else if (composerOpen === 'quizzes') {
-      addQuiz(textA || 'Where did we get caught in the rain?', textB || 'Outside the Montmartre bakery', textC || 'Loser buys coffee');
-    } else if (composerOpen === 'capsules') {
-      addCapsule(textA || 'Anniversary Letter', textB || 'Opening this one year from today.', textC || '2027-11-20', true);
+      addQuiz(
+        textA || 'Where did we get caught in the rain?',
+        textB || 'Outside the Montmartre bakery',
+        textC || 'Loser buys coffee'
+      );
     } else if (composerOpen === 'bucket') {
       addBucketItem(textA || 'Stargaze from a rooftop', 'Date Night');
     }
@@ -172,53 +193,25 @@ export const PlayAndLettersScreen: React.FC = () => {
     setTextA('');
     setTextB('');
     setTextC('');
+    setMusicLink('');
+    setHasVoiceIntro(false);
+    setIsCapsuleLock(false);
     setIsMystery(false);
-  };
-
-  const cycleThoughtStarter = () => {
-    if (composerOpen !== 'letters' && composerOpen !== 'quizzes' && composerOpen !== 'capsules') return;
-    const pool = THOUGHT_STARTERS[composerOpen];
-    const item = pool[starterIdx % pool.length];
-    setStarterIdx((i) => i + 1);
-    setTextA(item.a);
-    setTextB(item.b);
-    setTextC(item.c);
-    haptics.light();
-    showToast('Loaded a thought starter — edit to make it yours');
   };
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden">
-      {/* Header & 6-Tab Switcher */}
-      <div className="border-b border-[var(--border-token)] bg-[var(--bg-primary)]/95 px-4 pt-3 pb-2.5 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-[var(--accent-primary)]">
-              {themeMeta.issueTag}
-            </p>
-            <div className="flex items-center gap-2">
-              <h1 className="keepsake-heading text-2xl">Mixtape, Letters &amp; Games</h1>
-              <ThemeMotifBadge motif={themeMeta.motif} />
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setComposerOpen(subTab)}
-            className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
-          >
-            <Plus className="h-3.5 w-3.5" /> New
-          </button>
-        </div>
+      {/* Clean Header & 4 1-Word Section Tabs */}
+      <div className="border-b border-[var(--border-token)] bg-[var(--bg-primary)] px-4 pt-3 pb-2.5">
+        <h1 className="keepsake-heading text-2xl">Together</h1>
 
-        <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-0.5">
+        <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-2xl bg-[var(--bg-elevated)] p-1">
           {(
             [
-              ['mixtape', 'Mixtape', Disc3],
               ['letters', 'Letters', BookOpen],
-              ['countdowns', 'Countdowns', Timer],
+              ['plans', 'Plans', Compass],
               ['quizzes', 'Quizzes', HelpCircle],
-              ['capsules', 'Time Capsules', Archive],
-              ['bucket', 'Bucket List', Compass],
+              ['music', 'Music', Disc3],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
@@ -226,71 +219,427 @@ export const PlayAndLettersScreen: React.FC = () => {
               type="button"
               onClick={() => {
                 haptics.light();
-                setSubTab(id);
+                setSection(id);
               }}
-              className={`relative isolate inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                subTab === id
-                  ? 'text-[var(--accent-contrast)]'
-                  : 'border border-[var(--border-token)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
+              className={`relative isolate inline-flex items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${
+                section === id ? 'text-[var(--accent-contrast)]' : 'text-[var(--text-secondary)]'
               }`}
             >
-              {subTab === id && (
+              {section === id && (
                 <motion.span
-                  layoutId="play-subtab-pill"
-                  transition={{ type: 'spring', bounce: 0.15, duration: 0.32 }}
-                  className="absolute inset-0 -z-10 rounded-full bg-[var(--accent-primary)]"
+                  layoutId="together-tab-pill"
+                  transition={{ type: 'spring', bounce: 0.15, duration: 0.28 }}
+                  className="absolute inset-0 -z-10 rounded-xl bg-[var(--accent-primary)]"
                 />
               )}
-              <Icon className="h-3 w-3" strokeWidth={1.6} /> {label}
+              <Icon className="h-3.5 w-3.5" strokeWidth={1.6} /> {label}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Sub-Tab Content */}
+      {/* Main Content */}
       <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-4 py-4 pb-8">
-        {subTab === 'mixtape' && currentSong && (
-          <div className="space-y-4">
-            {/* Spinning Cassette & Vinyl Deck */}
-            <div className="keepsake-card overflow-hidden rounded-3xl p-4">
-              <div className="flex items-center justify-between text-[10px] font-bold tracking-[0.16em] uppercase text-[var(--accent-primary)]">
-                <span>Side A &bull; Our Mixtape</span>
-                <span>
-                  {isPlayingSong ? (isOtherAudioActive ? 'Paused for Voice Audio' : 'Playing Across App') : 'Paused'}
-                </span>
+        {/* ROOM 1: LETTERS (+ Prominent Write a Letter CTA & Time Capsules) */}
+        {section === 'letters' && (
+          <>
+            <button
+              type="button"
+              onClick={() => setComposerOpen('letters')}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3 text-xs font-bold text-[var(--accent-contrast)] shadow-md"
+            >
+              <PenLine className="h-4 w-4" /> Write a Letter
+            </button>
+
+            {capsules.map((cap) => (
+              <motion.div layout key={cap.id} className="keepsake-card rounded-2xl p-4">
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
+                  <span className="text-[var(--accent-primary)]">Time Capsule &bull; {cap.unlockDate}</span>
+                  {!cap.isUnlocked && <Lock className="h-3.5 w-3.5 text-[var(--text-secondary)]" />}
+                </div>
+                <h3 className="keepsake-heading mt-1 text-lg">{cap.title}</h3>
+                {cap.hasOpened ? (
+                  <p className="lined-note-bg mt-2 rounded-xl bg-[var(--bg-elevated)] p-3 text-xs leading-relaxed">
+                    {cap.message}
+                  </p>
+                ) : cap.isUnlocked ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.success();
+                      unsealCapsule(cap.id);
+                    }}
+                    className="mt-2.5 w-full rounded-xl bg-[var(--accent-primary)] py-2 text-xs font-semibold text-[var(--accent-contrast)]"
+                  >
+                    Open Capsule
+                  </button>
+                ) : (
+                  <p className="mt-1 text-xs italic text-[var(--text-secondary)]">Opens {cap.unlockDate}</p>
+                )}
+              </motion.div>
+            ))}
+
+            {letters.map((letItem) => {
+              const isFromPartner = letItem.authorId !== activePersona;
+              const localHint =
+                smartHintsEnabled && isFromPartner && !dismissedHintIds.includes(letItem.id)
+                  ? detectLocalHint(letItem.body)
+                  : null;
+
+              return (
+                <div key={letItem.id} className="keepsake-card lined-note-bg rounded-2xl p-4">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    <span className="text-[var(--accent-primary)]">From {letItem.authorName}</span>
+                    {letItem.promotedToTimeline && <span>Saved</span>}
+                  </div>
+                  <h3 className="keepsake-heading mt-1 text-lg">{letItem.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{letItem.body}</p>
+
+                  {localHint && (
+                    <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--bg-primary)]/90 px-2.5 py-2">
+                      <p className="line-clamp-1 text-[10px] text-[var(--text-secondary)]">
+                        <Sparkles className="mr-1 inline h-3 w-3 text-[var(--accent-primary)]" />
+                        Save &ldquo;{localHint}&rdquo; to Notes?
+                      </p>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            addCheatSheetNote(localHint, `From ${letItem.authorName}`);
+                            dismissSmartHint(letItem.id);
+                          }}
+                          className="rounded-lg bg-[var(--accent-primary)] px-2 py-1 text-[10px] font-bold text-[var(--accent-contrast)]"
+                        >
+                          + Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => dismissSmartHint(letItem.id)}
+                          aria-label="Dismiss hint"
+                          className="p-0.5 text-[var(--text-secondary)]"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {!letItem.promotedToTimeline && (
+                    <button
+                      type="button"
+                      onClick={() => promoteLetterToStory(letItem.id)}
+                      className="mt-3 rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold"
+                    >
+                      + Add to Timeline
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {/* ROOM 2: PLANS (Countdowns + Bucket List + Calendar) */}
+        {section === 'plans' && (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex gap-1 rounded-xl bg-[var(--bg-elevated)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setPlansView('list')}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                    plansView === 'list' ? 'bg-[var(--bg-card)] shadow-xs' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <ListChecks className="h-3 w-3" /> List &amp; Bucket List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlansView('calendar')}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                    plansView === 'calendar' ? 'bg-[var(--bg-card)] shadow-xs' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <CalendarIcon className="h-3 w-3" /> Calendar
+                </button>
               </div>
 
-              {/* Interactive 32-Column Moving Soundwave Deck */}
+              {plansView === 'calendar' && (
+                <button
+                  type="button"
+                  onClick={() => setCalSyncOpen(true)}
+                  className="rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--accent-primary)]"
+                >
+                  Sync Calendar
+                </button>
+              )}
+            </div>
+
+            {plansView === 'list' ? (
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-0.5">
+                    <h2 className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                      Countdowns
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setComposerOpen('countdowns')}
+                      className="text-[11px] font-semibold text-[var(--accent-primary)]"
+                    >
+                      + Add Countdown
+                    </button>
+                  </div>
+
+                  {countdowns.map((cd) => {
+                    const hidden = cd.isMystery && !cd.isRevealed && cd.authorId !== activePersona;
+                    return (
+                      <div key={cd.id} className="keepsake-card flex items-center justify-between gap-3 rounded-2xl p-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--accent-primary)]">
+                            <Timer className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h3 className="keepsake-heading text-base">
+                              {hidden ? 'A surprise awaits\u2026' : cd.title}
+                            </h3>
+                            <p className="text-[11px] text-[var(--text-secondary)]">
+                              {cd.targetDate}
+                              {cd.location && !hidden ? ` \u2022 ${cd.location}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        {cd.isMystery && !cd.isRevealed && cd.authorId === activePersona && (
+                          <button
+                            type="button"
+                            onClick={() => revealMysteryCountdown(cd.id)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-2.5 py-1 text-[10px] font-semibold text-[var(--accent-contrast)]"
+                          >
+                            <Eye className="h-3 w-3" /> Reveal
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-0.5">
+                    <h2 className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                      Shared Bucket List
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setComposerOpen('bucket')}
+                      className="text-[11px] font-semibold text-[var(--accent-primary)]"
+                    >
+                      + Add Goal
+                    </button>
+                  </div>
+
+                  {bucketList.map((item) => (
+                    <div key={item.id} className="keepsake-card flex items-center justify-between gap-3 rounded-2xl p-3.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptics.success();
+                          toggleBucketItem(item.id);
+                        }}
+                        className="flex flex-1 items-center gap-3 text-left"
+                      >
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                            item.completed
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                              : 'border-[var(--border-token)]'
+                          }`}
+                        >
+                          {item.completed && <Check className="h-3.5 w-3.5" />}
+                        </span>
+                        <p className={`text-xs font-semibold ${item.completed ? 'line-through opacity-70' : ''}`}>
+                          {item.title}
+                        </p>
+                      </button>
+                      {item.completed && !item.promotedToMemory && (
+                        <button
+                          type="button"
+                          onClick={() => promoteBucketToMemory(item.id)}
+                          className="shrink-0 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--accent-primary)]"
+                        >
+                          + Timeline
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="keepsake-card rounded-2xl p-3.5">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setCalMonthOffset((o) => o - 1)}
+                      className="rounded-lg border border-[var(--border-token)] p-1"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <h3 className="keepsake-heading text-base">{monthTitle}</h3>
+                    <button
+                      type="button"
+                      onClick={() => setCalMonthOffset((o) => o + 1)}
+                      className="rounded-lg border border-[var(--border-token)] p-1"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[var(--text-secondary)]">
+                    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, idx) => (
+                      <span key={idx}>{d}</span>
+                    ))}
+                  </div>
+
+                  <div className="mt-1.5 grid grid-cols-7 gap-1 text-center">
+                    {Array.from({ length: startWeekday }).map((_, i) => (
+                      <div key={`empty-${i}`} />
+                    ))}
+                    {Array.from({ length: daysInMonth }, (_, idx) => {
+                      const dayNum = idx + 1;
+                      const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                      const marks = markedDates.get(iso);
+                      const isSel = selectedDay === iso;
+                      return (
+                        <button
+                          key={iso}
+                          type="button"
+                          onClick={() => setSelectedDay(iso)}
+                          className={`relative flex h-8 flex-col items-center justify-center rounded-xl text-xs font-medium ${
+                            isSel
+                              ? 'bg-[var(--accent-primary)] font-bold text-[var(--accent-contrast)]'
+                              : marks
+                                ? 'bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)]'
+                                : 'text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {dayNum}
+                          {marks && !isSel && (
+                            <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[var(--accent-primary)]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {selectedDay && (
+                  <div className="keepsake-card rounded-2xl p-3.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
+                      {selectedDay}
+                    </p>
+                    {markedDates.get(selectedDay)?.length ? (
+                      <ul className="mt-1.5 space-y-1 text-xs">
+                        {markedDates.get(selectedDay)?.map((item, i) => (
+                          <li key={i} className="font-medium text-[var(--text-primary)]">
+                            &bull; {item}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">Nothing scheduled this day.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ROOM 3: CUSTOM QUIZZES */}
+        {section === 'quizzes' && (
+          <>
+            <button
+              type="button"
+              onClick={() => setComposerOpen('quizzes')}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] py-3 text-xs font-bold text-[var(--accent-contrast)] shadow-md"
+            >
+              <HelpCircle className="h-4 w-4" /> Write a Quiz
+            </button>
+
+            {quizzes.map((qz) => (
+              <div key={qz.id} className="keepsake-card space-y-3 rounded-2xl p-4">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-[var(--accent-primary)]">
+                    By {qz.authorId === 'julian' ? 'Julian' : 'Elena'}
+                  </span>
+                  {qz.wager && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                      <Award className="h-3 w-3 text-[var(--accent-primary)]" /> {qz.wager}
+                    </span>
+                  )}
+                </div>
+                <h3 className="keepsake-heading text-lg leading-snug">{qz.question}</h3>
+                <ScratchCardCanvas
+                  hiddenText={qz.correctAnswer}
+                  initiallyRevealed={qz.isScratched}
+                  onRevealed={() => {
+                    haptics.success();
+                    markQuizScratched(qz.id, false);
+                  }}
+                />
+                {qz.isScratched && !qz.promotedToTimeline && (
+                  <button
+                    type="button"
+                    onClick={() => markQuizScratched(qz.id, true)}
+                    className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] py-2 text-xs font-semibold"
+                  >
+                    + Save to Timeline
+                  </button>
+                )}
+              </div>
+            ))}
+          </>
+        )}
+
+        {/* ROOM 4: DEDICATED MIXTAPE SCREEN */}
+        {section === 'music' && currentSong && (
+          <div className="space-y-4">
+            <div className="keepsake-card overflow-hidden rounded-3xl p-4">
               <div
-                className="relative mt-3 flex flex-col justify-between overflow-hidden rounded-2xl p-4 text-white shadow-inner"
-                style={{ background: currentSong.coverGradient }}
+                className="flex flex-col justify-between overflow-hidden rounded-2xl p-4 text-white shadow-inner transition-[background] duration-700"
+                style={{
+                  background: isPlayingSong
+                    ? currentSong.coverGradient
+                    : 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
+                }}
               >
                 <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest">
                   <span className="rounded-md bg-black/25 px-2 py-0.5">
-                    {isPlayingSong && !isOtherAudioActive ? 'Calm Wave' : 'Soundwave'}
+                    {currentSong.provider && currentSong.provider !== 'keepsake' ? currentSong.provider : 'Mixtape'}
                   </span>
                   <span className="rounded-md bg-black/25 px-2 py-0.5 tabular-nums">
                     {formatTime(mixtapeElapsedSec)} / {currentSong.duration}
                   </span>
                 </div>
 
-                {/* 32 Vertical Moving Audio Columns (Smooth Calm Wave) */}
-                <div
-                  role="slider"
-                  aria-label="Audio waveform progress"
-                  aria-valuemin={0}
-                  aria-valuemax={totalSec}
-                  aria-valuenow={mixtapeElapsedSec}
-                  className="my-4 flex h-20 items-center justify-between gap-[3px] rounded-xl border border-white/20 bg-black/30 px-3 py-2.5 backdrop-blur-xs"
-                >
+                {currentSong.youtubeId && isPlayingSong && (
+                  <div className="mx-auto my-3 h-16 w-16 overflow-hidden rounded-full border-2 border-white/60 bg-black shadow-lg">
+                    <iframe
+                      title={currentSong.title}
+                      src={`https://www.youtube.com/embed/${currentSong.youtubeId}?autoplay=1&enablejsapi=1`}
+                      className="h-16 w-16 border-0"
+                      allow="autoplay; encrypted-media"
+                    />
+                  </div>
+                )}
+
+                <div className="my-4 flex h-16 items-center justify-between gap-[3px] rounded-xl border border-white/20 bg-black/25 px-3 py-2">
                   {barHeights.map((pct, idx) => {
-                    const progressRatio = mixtapeElapsedSec / totalSec;
-                    const isPassed = idx / barHeights.length <= progressRatio;
+                    const passed = idx / barHeights.length <= mixtapeElapsedSec / totalSec;
                     return (
                       <button
                         key={idx}
                         type="button"
-                        aria-label={`Seek to ${Math.round((idx / barHeights.length) * 100)}%`}
                         onClick={() => {
                           haptics.light();
                           setMixtapeElapsedSec(Math.round((idx / barHeights.length) * totalSec));
@@ -299,14 +648,10 @@ export const PlayAndLettersScreen: React.FC = () => {
                         className="flex h-full flex-1 items-center justify-center p-0"
                       >
                         <span
-                          className="w-full rounded-full transition-[height,background-color] duration-200 ease-out"
+                          className="w-full rounded-full transition-[height,background-color] duration-200"
                           style={{
                             height: `${pct}%`,
-                            backgroundColor: isPassed ? '#FFFFFF' : 'rgba(255, 255, 255, 0.38)',
-                            boxShadow:
-                              isPassed && isPlayingSong && !isOtherAudioActive
-                                ? '0 0 8px rgba(255, 255, 255, 0.45)'
-                                : 'none',
+                            backgroundColor: passed ? '#FFFFFF' : 'rgba(255,255,255,0.38)',
                           }}
                         />
                       </button>
@@ -321,18 +666,17 @@ export const PlayAndLettersScreen: React.FC = () => {
               </div>
 
               {currentSong.dedication && (
-                <p className="font-hand mt-3 rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-lg leading-snug text-[var(--text-primary)]">
+                <p className="font-hand mt-3 rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-lg leading-snug">
                   &ldquo;{currentSong.dedication}&rdquo;
                 </p>
               )}
 
-              {/* Deck Controls */}
               <div className="mt-4 flex items-center justify-center gap-4">
                 <button
                   type="button"
                   onClick={() => stepTrack(-1)}
                   aria-label="Previous track"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-token)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-token)] bg-[var(--bg-elevated)]"
                 >
                   <SkipBack className="h-4 w-4" />
                 </button>
@@ -345,248 +689,173 @@ export const PlayAndLettersScreen: React.FC = () => {
                   className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-primary)] px-6 py-2.5 text-xs font-semibold text-[var(--accent-contrast)] shadow-md"
                 >
                   {isPlayingSong ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                  {isPlayingSong ? 'Pause' : 'Play Mixtape'}
+                  {isPlayingSong ? 'Pause' : 'Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => stepTrack(1)}
                   aria-label="Next track"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-token)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-token)] bg-[var(--bg-elevated)]"
                 >
                   <SkipForward className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            {/* Tracklist */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between px-1 text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--text-secondary)]">
-                <span>Shared Tracklist</span>
-                <span>{mixtape.length} tracks</span>
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Playlist ({mixtape.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setComposerOpen('mixtape')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-primary)]"
+                >
+                  <Link2 className="h-3.5 w-3.5" /> Add Song / Paste Link
+                </button>
               </div>
 
               {mixtape.map((song, idx) => {
                 const isSelected = song.id === currentSong.id;
                 return (
-                  <button
+                  <div
                     key={song.id}
-                    type="button"
-                    onClick={() => {
-                      haptics.light();
-                      togglePlaySong(song.id);
-                    }}
-                    className={`keepsake-card flex w-full items-center justify-between gap-3 rounded-2xl p-3 text-left transition ${
+                    className={`keepsake-card flex items-center justify-between gap-3 rounded-2xl p-3 ${
                       isSelected ? 'ring-2 ring-[var(--accent-primary)]' : ''
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.light();
+                        togglePlaySong(song.id);
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
                       <div
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
                         style={{ background: song.coverGradient }}
                       >
-                        {isSelected && isPlayingSong ? (
-                          <Volume2 className="h-4 w-4 animate-pulse" />
-                        ) : (
-                          String(idx + 1).padStart(2, '0')
-                        )}
+                        {isSelected && isPlayingSong ? <Volume2 className="h-4 w-4 animate-pulse" /> : String(idx + 1).padStart(2, '0')}
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-[var(--text-primary)]">{song.title}</p>
+                        <p className="truncate text-xs font-bold">{song.title}</p>
                         <p className="truncate text-[11px] text-[var(--text-secondary)]">{song.artist}</p>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-                      <span>{song.duration}</span>
-                      <Music className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    </div>
-                  </button>
+                    </button>
+                    {song.externalUrl && (
+                      <a
+                        href={song.externalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Open link"
+                        className="rounded-lg p-1.5 text-[var(--accent-primary)]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
                 );
               })}
             </div>
           </div>
         )}
-
-        {subTab === 'letters' &&
-          letters.map((letItem) => (
-            <div key={letItem.id} className="keepsake-card lined-note-bg rounded-2xl p-4">
-              <div className="flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--text-secondary)]">
-                <span className="text-[var(--accent-primary)]">From {letItem.authorName}</span>
-                <span>{letItem.promotedToTimeline ? 'In Our Story' : 'Private Letter'}</span>
-              </div>
-              <h3 className="keepsake-heading mt-1.5 text-lg">{letItem.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">{letItem.body}</p>
-              {!letItem.promotedToTimeline && (
-                <button
-                  type="button"
-                  onClick={() => promoteLetterToStory(letItem.id)}
-                  className="mt-3 rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-semibold"
-                >
-                  + Add to Our Story
-                </button>
-              )}
-            </div>
-          ))}
-
-        {subTab === 'countdowns' &&
-          countdowns.map((cd) => {
-            const hiddenForViewer = cd.isMystery && !cd.isRevealed && cd.authorId !== activePersona;
-            return (
-              <div key={cd.id} className="keepsake-card rounded-2xl p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--accent-primary)]">
-                    <Timer className="h-4 w-4" strokeWidth={1.6} />
-                  </div>
-                  {cd.isMystery && (
-                    <span className="rounded-full bg-[var(--accent-primary)]/12 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
-                      Mystery Countdown
-                    </span>
-                  )}
-                </div>
-                <h3 className="keepsake-heading mt-3 text-xl">
-                  {hiddenForViewer ? 'A little surprise awaits\u2026' : cd.title}
-                </h3>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Target Date: {cd.targetDate} {cd.location && !hiddenForViewer ? `\u2022 ${cd.location}` : ''}
-                </p>
-                {cd.isMystery && !cd.isRevealed && cd.authorId === activePersona && (
-                  <button
-                    type="button"
-                    onClick={() => revealMysteryCountdown(cd.id)}
-                    className="mt-3 inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-contrast)]"
-                  >
-                    <Eye className="h-3.5 w-3.5" /> Reveal Surprise Now
-                  </button>
-                )}
-              </div>
-            );
-          })}
-
-        {subTab === 'quizzes' &&
-          quizzes.map((qz) => (
-            <div key={qz.id} className="keepsake-card space-y-3 rounded-2xl p-4">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-semibold text-[var(--accent-primary)]">
-                  Written by {qz.authorId === 'julian' ? 'Julian' : 'Elena'}
-                </span>
-                {qz.wager && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                    <Award className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.6} /> {qz.wager}
-                  </span>
-                )}
-              </div>
-              <h3 className="keepsake-heading text-lg leading-snug">{qz.question}</h3>
-              <ScratchCardCanvas
-                hiddenText={qz.correctAnswer}
-                initiallyRevealed={qz.isScratched}
-                onRevealed={() => {
-                  haptics.success();
-                  markQuizScratched(qz.id, false);
-                }}
-              />
-              {qz.isScratched && !qz.promotedToTimeline && (
-                <button
-                  type="button"
-                  onClick={() => markQuizScratched(qz.id, true)}
-                  className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] py-2 text-xs font-semibold"
-                >
-                  + Save Result to Our Story
-                </button>
-              )}
-            </div>
-          ))}
-
-        {subTab === 'capsules' &&
-          capsules.map((cap) => (
-            <motion.div layout key={cap.id} className="keepsake-card rounded-2xl p-4">
-              <div className="flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] uppercase">
-                <span className="text-[var(--accent-primary)]">
-                  {cap.isMutual ? 'Mutual Capsule' : 'Solo Capsule'} &bull; Opens {cap.unlockDate}
-                </span>
-                {!cap.isUnlocked && <Lock className="h-3.5 w-3.5 text-[var(--text-secondary)]" strokeWidth={1.6} />}
-              </div>
-              <h3 className="keepsake-heading mt-1.5 text-lg">{cap.title}</h3>
-              {cap.hasOpened ? (
-                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="lined-note-bg mt-2 rounded-xl bg-[var(--bg-elevated)] p-3 text-xs leading-relaxed">
-                  {cap.message}
-                </motion.p>
-              ) : (
-                <div className="mt-3">
-                  {cap.isUnlocked ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        haptics.success();
-                        unsealCapsule(cap.id);
-                      }}
-                      className="w-full rounded-xl bg-[var(--accent-primary)] py-2.5 text-xs font-semibold text-[var(--accent-contrast)]"
-                    >
-                      Break Wax Seal &amp; Read Letter
-                    </button>
-                  ) : (
-                    <p className="text-xs italic text-[var(--text-secondary)]">Wax-sealed safely until {cap.unlockDate}.</p>
-                  )}
-                </div>
-              )}
-            </motion.div>
-          ))}
-
-        {subTab === 'bucket' &&
-          bucketList.map((item) => (
-            <div key={item.id} className="keepsake-card flex items-center justify-between gap-3 rounded-2xl p-3.5">
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.success();
-                  toggleBucketItem(item.id);
-                }}
-                className="flex flex-1 items-center gap-3 text-left"
-              >
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                    item.completed
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
-                      : 'border-[var(--border-token)]'
-                  }`}
-                >
-                  {item.completed && <Check className="h-3.5 w-3.5" />}
-                </span>
-                <div>
-                  <p className={`text-xs font-semibold ${item.completed ? 'line-through opacity-70' : ''}`}>{item.title}</p>
-                  <p className="text-[10px] text-[var(--text-secondary)]">{item.category}</p>
-                </div>
-              </button>
-              {item.completed && !item.promotedToMemory && (
-                <button
-                  type="button"
-                  onClick={() => promoteBucketToMemory(item.id)}
-                  className="shrink-0 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--accent-primary)]"
-                >
-                  + Story
-                </button>
-              )}
-            </div>
-          ))}
       </div>
 
-      {/* Creation Sheet */}
+      {/* Selective Calendar Sync Drawer */}
+      {calSyncOpen && (
+        <div className="absolute inset-0 z-40 flex items-end bg-black/50 backdrop-blur-xs">
+          <div className="no-scrollbar max-h-[82%] w-full space-y-3 overflow-y-auto rounded-t-3xl border-t border-[var(--border-token)] bg-[var(--bg-card)] p-5 pb-8">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="keepsake-heading text-xl">Sync Selected Events</h3>
+                <p className="text-[11px] text-[var(--text-secondary)]">Pick only dates you want to share.</p>
+              </div>
+              <button type="button" onClick={() => setCalSyncOpen(false)}>
+                <X className="h-5 w-5 text-[var(--text-secondary)]" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              {calendarEvents.map((ev) => (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => toggleCalendarEvent(ev.id)}
+                  className="flex w-full items-center justify-between rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2.5 text-left"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">{ev.title}</p>
+                    <p className="text-[10px] text-[var(--text-secondary)]">{ev.date}</p>
+                  </div>
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-md border ${
+                      ev.selected
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                        : 'border-[var(--border-token)]'
+                    }`}
+                  >
+                    {ev.selected && <Check className="h-3.5 w-3.5" />}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] py-2.5 text-[11px] font-semibold">
+                <Upload className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> Import .ics
+                <input type="file" accept=".ics" onChange={handleIcsUpload} className="hidden" />
+              </label>
+              <button
+                type="button"
+                onClick={() => showToast('Copied subscription link!')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] py-2.5 text-[11px] font-semibold text-[var(--accent-contrast)]"
+              >
+                <CalendarIcon className="h-3.5 w-3.5" /> Add to Phone
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Composer Sheet (Zero Idea Button) */}
       {composerOpen && (
         <div className="absolute inset-0 z-40 flex items-end bg-black/50 backdrop-blur-xs">
           <form
             onSubmit={handleSubmit}
-            className="w-full space-y-3 rounded-t-3xl border-t border-[var(--border-token)] bg-[var(--bg-card)] p-5 pb-8"
+            className="no-scrollbar max-h-[88%] w-full space-y-3 overflow-y-auto rounded-t-3xl border-t border-[var(--border-token)] bg-[var(--bg-card)] p-5 pb-8"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="keepsake-heading text-xl capitalize">
-                New {composerOpen === 'bucket' ? 'Bucket List Goal' : composerOpen === 'mixtape' ? 'Mixtape Track' : composerOpen.slice(0, -1)}
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="keepsake-heading text-xl">
+                {composerOpen === 'mixtape'
+                  ? 'Add Song'
+                  : composerOpen === 'letters'
+                    ? 'Write a Letter'
+                    : composerOpen === 'countdowns'
+                      ? 'New Countdown'
+                      : composerOpen === 'bucket'
+                        ? 'New Goal'
+                        : 'Write a Quiz'}
               </h3>
               <div className="flex items-center gap-2">
-                {(composerOpen === 'letters' || composerOpen === 'quizzes' || composerOpen === 'capsules') && (
+                {composerOpen === 'letters' && (
                   <button
                     type="button"
-                    onClick={cycleThoughtStarter}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border-token)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-primary)]"
+                    onClick={() => {
+                      haptics.light();
+                      setIsCapsuleLock((locked) => !locked);
+                    }}
+                    aria-label={isCapsuleLock ? 'Turn off time capsule lock' : 'Lock as time capsule until date'}
+                    title={isCapsuleLock ? 'Time Capsule Locked (tap to unlock)' : 'Lock until a future date'}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                      isCapsuleLock
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/14 text-[var(--accent-primary)]'
+                        : 'border-[var(--border-token)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                    }`}
                   >
-                    <Feather className="h-3 w-3" strokeWidth={1.6} /> Thought Starter
+                    <Clock className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    {isCapsuleLock && <span>{textC || '2027-10-15'}</span>}
                   </button>
                 )}
                 <button type="button" onClick={() => setComposerOpen(null)} className="text-xs font-semibold text-[var(--text-secondary)]">
@@ -595,70 +864,109 @@ export const PlayAndLettersScreen: React.FC = () => {
               </div>
             </div>
 
-            <input
-              required
-              value={textA}
-              onChange={(e) => setTextA(e.target.value)}
-              placeholder={
-                composerOpen === 'mixtape'
-                  ? 'Song title...'
-                  : composerOpen === 'quizzes'
-                    ? 'Write a custom quiz question...'
-                    : composerOpen === 'bucket'
-                      ? 'What do you want to do together?'
-                      : 'Title...'
-              }
-              className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2.5 text-sm outline-none"
-            />
+            {composerOpen === 'letters' && isCapsuleLock && (
+              <div className="rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--bg-elevated)]/70 px-3 py-2">
+                <label className="flex items-center justify-between gap-3 text-xs">
+                  <span className="font-semibold text-[var(--text-secondary)]">Open on</span>
+                  <input
+                    type="date"
+                    value={textC || '2027-10-15'}
+                    onChange={(e) => setTextC(e.target.value)}
+                    className="rounded-lg border border-[var(--border-token)] bg-[var(--bg-card)] px-2.5 py-1 text-xs outline-none"
+                  />
+                </label>
+              </div>
+            )}
 
-            {composerOpen !== 'bucket' && (
+            {composerOpen === 'quizzes' || composerOpen === 'bucket' ? (
+              <AutoTextarea
+                minRows={2}
+                maxHeightPx={150}
+                required
+                value={textA}
+                onChange={(e) => setTextA(e.target.value)}
+                placeholder={composerOpen === 'quizzes' ? 'Ask a question...' : 'What do you want to do?'}
+                className="rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2.5 text-sm leading-relaxed outline-none"
+              />
+            ) : (
+              <input
+                required
+                value={textA}
+                onChange={(e) => setTextA(e.target.value)}
+                placeholder={composerOpen === 'mixtape' ? 'Song title...' : 'Title...'}
+                className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2.5 text-sm outline-none"
+              />
+            )}
+
+            {composerOpen === 'letters' && (
+              <AutoTextarea
+                minRows={6}
+                maxHeightPx={280}
+                value={textB}
+                onChange={(e) => setTextB(e.target.value)}
+                placeholder="Write your letter..."
+                className="min-h-[150px] rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] p-3.5 text-sm leading-relaxed outline-none"
+              />
+            )}
+
+            {composerOpen === 'quizzes' && (
+              <AutoTextarea
+                minRows={2}
+                maxHeightPx={140}
+                value={textB}
+                onChange={(e) => setTextB(e.target.value)}
+                placeholder="Hidden answer..."
+                className="rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2.5 text-sm leading-relaxed outline-none"
+              />
+            )}
+
+            {(composerOpen === 'mixtape' || composerOpen === 'countdowns') && (
               <input
                 value={textB}
                 onChange={(e) => setTextB(e.target.value)}
-                placeholder={
-                  composerOpen === 'mixtape'
-                    ? 'Artist name...'
-                    : composerOpen === 'countdowns'
-                      ? 'YYYY-MM-DD (e.g. 2026-12-28)'
-                      : composerOpen === 'quizzes'
-                        ? 'Correct hidden answer...'
-                        : 'Write your message...'
-                }
+                placeholder={composerOpen === 'mixtape' ? 'Artist...' : 'Date (YYYY-MM-DD)'}
                 className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2.5 text-sm outline-none"
               />
             )}
 
             {composerOpen === 'mixtape' && (
-              <input
-                value={textC}
-                onChange={(e) => setTextC(e.target.value)}
-                placeholder="Dedication note (why this song reminds you of us)..."
-                className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-xs outline-none"
-              />
+              <>
+                <input
+                  value={musicLink}
+                  onChange={(e) => setMusicLink(e.target.value)}
+                  placeholder="Paste Spotify, Apple Music, or YouTube link..."
+                  className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-xs outline-none"
+                />
+                <AutoTextarea
+                  minRows={2}
+                  maxHeightPx={120}
+                  value={textC}
+                  onChange={(e) => setTextC(e.target.value)}
+                  placeholder="Short dedication note..."
+                  className="rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-xs leading-relaxed outline-none"
+                />
+                <label className="flex items-center gap-2 text-xs font-medium">
+                  <input type="checkbox" checked={hasVoiceIntro} onChange={(e) => setHasVoiceIntro(e.target.checked)} />
+                  <Mic className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> Attach 10-second voice intro
+                </label>
+              </>
             )}
 
             {composerOpen === 'quizzes' && (
-              <input
+              <AutoTextarea
+                minRows={1}
+                maxHeightPx={100}
                 value={textC}
                 onChange={(e) => setTextC(e.target.value)}
-                placeholder="Optional wager (e.g. Winner picks dinner)"
-                className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-xs outline-none"
-              />
-            )}
-
-            {composerOpen === 'capsules' && (
-              <input
-                type="date"
-                value={textC || '2027-10-15'}
-                onChange={(e) => setTextC(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-xs outline-none"
+                placeholder="Optional fun bet (e.g. Winner picks dinner)"
+                className="rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-xs leading-relaxed outline-none"
               />
             )}
 
             {composerOpen === 'countdowns' && (
               <label className="flex items-center gap-2 text-xs font-medium">
                 <input type="checkbox" checked={isMystery} onChange={(e) => setIsMystery(e.target.checked)} />
-                Mystery Mode (Hide title from partner until timer hits zero)
+                Mystery Mode (Hide title until zero)
               </label>
             )}
 
