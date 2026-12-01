@@ -10,7 +10,6 @@ import {
   MessageSquareHeart,
   Mic,
   Palette,
-  Shield,
   Smartphone,
   Sparkles,
   StickyNote,
@@ -25,7 +24,6 @@ export const SettingsScreen: React.FC = () => {
   const subscriptionTier = useDemoStore((s) => s.subscriptionTier);
   const archivedSpaces = useDemoStore((s) => s.archivedSpaces);
   const lastBackupAt = useDemoStore((s) => s.lastBackupAt);
-  const appLockEnabled = useDemoStore((s) => s.appLockEnabled);
   const smartHintsEnabled = useDemoStore((s) => s.smartHintsEnabled);
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
   const toggleSmartHints = useDemoStore((s) => s.toggleSmartHints);
@@ -87,7 +85,7 @@ export const SettingsScreen: React.FC = () => {
         >
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-sm font-bold text-[var(--accent-contrast)]">
-              {(curProfile?.nickname || curProfile?.firstName || 'J').slice(0, 2).toUpperCase()}
+              {[...(curProfile?.nickname || curProfile?.firstName || 'J')].slice(0, 2).join('').toUpperCase()}
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-[var(--text-primary)]">
@@ -144,12 +142,6 @@ export const SettingsScreen: React.FC = () => {
         </h2>
         <div className="space-y-2">
           {row('Notes', 'Private notepad just for you', StickyNote, () => setActiveOverlay('little-things'))}
-          {row(
-            'App Lock',
-            appLockEnabled ? 'PIN / Biometric On' : 'Protect Keepsake on this phone',
-            Shield,
-            () => setActiveOverlay('app-lock')
-          )}
 
           {/* Smart Hints Setting Toggle (Moved out of Notes) */}
           <div className="keepsake-card flex items-center justify-between gap-3 rounded-2xl p-3.5">

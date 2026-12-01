@@ -52,7 +52,7 @@ export const FloatingMixtapeOrb: React.FC = () => {
         drag
         dragMomentum={false}
         dragElastic={0.12}
-        dragConstraints={{ left: -280, right: 0, top: -540, bottom: 20 }}
+        dragConstraints={{ left: -260, right: 0, top: -380, bottom: 16 }}
         initial={{ opacity: 0, scale: 0.7 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.7 }}

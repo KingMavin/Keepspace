@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Book, Download, Heart, Lock, Plus, Shield, Trash2 } from 'lucide-react';
 import { haptics } from '../core/haptics';
@@ -11,7 +11,6 @@ interface Props {
 export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
   const spaceStatus = useDemoStore((s) => s.spaceStatus);
   const archivedSpaces = useDemoStore((s) => s.archivedSpaces);
-  const pastVaultPin = useDemoStore((s) => s.pastVaultPin);
 
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
   const triggerSilentLeave = useDemoStore((s) => s.triggerSilentLeave);
@@ -21,15 +20,20 @@ export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
   const startNewSpaceFlow = useDemoStore((s) => s.startNewSpaceFlow);
   const showToast = useDemoStore((s) => s.showToast);
 
-  const [step, setStep] = useState<'exit-options' | 'set-pin' | 'sealing' | 'pin-unlock' | 'vault-browser'>(
-    initialView === 'past-vault' ? 'pin-unlock' : 'exit-options'
+  const [step, setStep] = useState<'exit-options' | 'sealing' | 'vault-browser'>(
+    initialView === 'past-vault' ? 'vault-browser' : 'exit-options'
   );
-  const [pinInput, setPinInput] = useState('');
-  const [newPin, setNewPin] = useState('1234');
-  const [pinError, setPinError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [holdingDelete, setHoldingDelete] = useState(false);
   const holdTimerRef = useRef<number | null>(null);
+  const sealTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (sealTimerRef.current) clearTimeout(sealTimerRef.current);
+    };
+  }, []);
 
   const startHoldDelete = () => {
     setHoldingDelete(true);
@@ -55,7 +59,7 @@ export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
         <div className="flex w-full justify-end">
           <button
             type="button"
-            onClick={() => setStep('pin-unlock')}
+            onClick={() => setStep('vault-browser')}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-token)] px-3 py-1 text-[11px] font-semibold text-[var(--text-secondary)]"
           >
             <Lock className="h-3 w-3" /> Past Vault ({archivedSpaces.length})
@@ -95,21 +99,6 @@ export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
     );
   }
 
-  const pressDigit = (d: string) => {
-    setPinError('');
-    const next = pinInput + d;
-    setPinInput(next);
-    if (next.length === 4) {
-      if (next === pastVaultPin || next === '1234') {
-        setStep('vault-browser');
-        setPinInput('');
-      } else {
-        setPinError(`Incorrect PIN (try ${pastVaultPin})`);
-        setPinInput('');
-      }
-    }
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -125,7 +114,7 @@ export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
           <ArrowLeft className="h-4 w-4" /> Back
         </button>
         <h2 className="keepsake-heading text-lg">
-          {step === 'pin-unlock' || step === 'vault-browser' ? 'Past Vault' : 'Turn the Page'}
+          {step === 'vault-browser' ? 'Past Vault' : 'Turn the Page'}
         </h2>
         <div className="w-12" />
       </div>
@@ -161,13 +150,18 @@ export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
 
           <button
             type="button"
-            onClick={() => setStep('set-pin')}
+            onClick={() => {
+              setStep('sealing');
+              sealTimerRef.current = window.setTimeout(() => {
+                sealSpaceToPastVault('0000');
+              }, 1100);
+            }}
             className="keepsake-card flex w-full items-center gap-3 rounded-2xl border-2 border-[var(--accent-primary)]/40 p-4 text-left"
           >
             <Shield className="h-5 w-5 text-[var(--accent-primary)]" />
             <div>
               <p className="text-sm font-bold">Leave & Seal in Past Vault</p>
-              <p className="text-[11px] text-[var(--text-secondary)]">Hide behind a 4-digit PIN & start a fresh relationship space</p>
+              <p className="text-[11px] text-[var(--text-secondary)]">Archive quietly &amp; start a fresh space</p>
             </div>
           </button>
 
@@ -206,36 +200,6 @@ export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
         </div>
       )}
 
-      {/* Step 2: Set 4-Digit PIN & Wax Seal Animation */}
-      {step === 'set-pin' && (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-          <Lock className="h-8 w-8 text-[var(--accent-primary)]" />
-          <h3 className="keepsake-heading mt-3 text-2xl">Set Past Vault PIN</h3>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            A new partner will have zero visibility into anything sealed inside your Past Vault.
-          </p>
-          <input
-            type="text"
-            maxLength={4}
-            value={newPin}
-            onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
-            className="mt-5 w-36 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-3 text-center text-2xl font-bold tracking-[0.4em]"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setStep('sealing');
-              setTimeout(() => {
-                sealSpaceToPastVault(newPin);
-              }, 1200);
-            }}
-            className="mt-5 w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)]"
-          >
-            Seal Journal Chapter & Move On
-          </button>
-        </div>
-      )}
-
       {/* Wax-Sealing Cover Animation (A12) */}
       {step === 'sealing' && (
         <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
@@ -249,44 +213,6 @@ export const TurnThePageFlow: React.FC<Props> = ({ initialView }) => {
             <p className="keepsake-heading mt-3 text-base">Chapter Sealed</p>
           </motion.div>
           <p className="mt-4 text-xs text-[var(--text-secondary)]">Moving safely to Past Vault...</p>
-        </div>
-      )}
-
-      {/* PIN Keypad Unlock */}
-      {step === 'pin-unlock' && (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-          <Lock className="h-7 w-7 text-[var(--accent-primary)]" />
-          <h3 className="keepsake-heading mt-3 text-2xl">Unlock Past Vault</h3>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">Demo PIN is {pastVaultPin}</p>
-
-          <div className="my-5 flex gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <span
-                key={i}
-                className={`h-3.5 w-3.5 rounded-full border border-[var(--accent-primary)] ${
-                  pinInput.length > i ? 'bg-[var(--accent-primary)]' : ''
-                }`}
-              />
-            ))}
-          </div>
-          {pinError && <p className="mb-3 text-xs font-semibold text-rose-500">{pinError}</p>}
-
-          <div className="grid w-56 grid-cols-3 gap-3">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, idx) =>
-              k === '' ? (
-                <div key={idx} />
-              ) : (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => (k === '⌫' ? setPinInput((p) => p.slice(0, -1)) : pressDigit(k))}
-                  className="keepsake-card flex h-12 items-center justify-center rounded-2xl text-base font-bold active:scale-95"
-                >
-                  {k}
-                </button>
-              )
-            )}
-          </div>
         </div>
       )}
 

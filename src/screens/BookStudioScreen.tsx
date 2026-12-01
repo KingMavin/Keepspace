@@ -254,7 +254,7 @@ export const BookStudioScreen: React.FC = () => {
                         Note From Back
                       </span>
                       <p className="font-hand mt-2 text-base leading-snug text-[#2B2118]">
-                        &ldquo;{photo.weather} &mdash; Best afternoon walk we took all year.&rdquo;
+                        &ldquo;Best afternoon walk we took all year.&rdquo;
                       </p>
                     </div>
                     <p className="text-[9px] font-semibold text-[#6E5D4F]">

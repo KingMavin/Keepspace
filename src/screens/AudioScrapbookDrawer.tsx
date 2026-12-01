@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Check, Mic, Pause, Play, Square, Trash2, X } from 'lucide-react';
 import { BottomSheet } from '../components/layout/BottomSheet';
 import { haptics } from '../core/haptics';
-import { useDemoStore } from '../core/useDemoStore';
+import { getLocalIsoDate, useDemoStore } from '../core/useDemoStore';
 
 export const AudioScrapbookDrawer: React.FC = () => {
   const memories = useDemoStore((s) => s.memories);
@@ -53,7 +53,7 @@ export const AudioScrapbookDrawer: React.FC = () => {
       type: 'voice',
       title: label,
       body: 'Voice note saved to your story.',
-      memoryDate: new Date().toISOString().slice(0, 10),
+      memoryDate: getLocalIsoDate(),
       voiceDuration: dur,
       voiceLabel: label,
     });

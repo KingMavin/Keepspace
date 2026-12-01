@@ -4,6 +4,7 @@ import { haptics } from '../../core/haptics';
 import { useDemoStore } from '../../core/useDemoStore';
 import { AtmosphereCanvas } from '../animations/AtmosphereCanvas';
 import { DemoController } from './DemoController';
+import { NetworkStatusBanner } from './NetworkStatusBanner';
 import { UndoToast } from './UndoToast';
 
 interface Props {
@@ -91,6 +92,14 @@ export const MobileFrame: React.FC<Props> = ({ children }) => {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const bg = getComputedStyle(el).getPropertyValue('--bg-primary').trim();
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (bg && meta) meta.setAttribute('content', bg);
+  }, [themeId]);
+
   const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     const touch = e.touches[0];
     const rect = frameRef.current?.getBoundingClientRect();
@@ -147,6 +156,7 @@ export const MobileFrame: React.FC<Props> = ({ children }) => {
       >
         <div aria-hidden="true" className="paper-grain pointer-events-none absolute inset-0 z-[15]" />
         <DemoController />
+        <NetworkStatusBanner />
         <AtmosphereCanvas theme={themeId} enabled={atmosphereEnabled} />
 
         {/* Subtle Left-Edge Swipe-Back Indicator */}

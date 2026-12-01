@@ -9,7 +9,6 @@ import { assetPreloader } from './core/assetPreloader';
 import { SAMPLE_PHOTOS } from './core/demoData';
 import { mixtapeAudio } from './core/mixtapeAudio';
 import { useDemoStore } from './core/useDemoStore';
-import { AppLockSettingsSheet, AppLockShield } from './screens/AppLockModal';
 import { AudioScrapbookDrawer } from './screens/AudioScrapbookDrawer';
 import { BookStudioScreen } from './screens/BookStudioScreen';
 import { CreateMemorySheet } from './screens/CreateMemorySheet';
@@ -44,20 +43,6 @@ export function App() {
   const activeSongId = useDemoStore((s) => s.activeSongId);
   const isPlayingSong = useDemoStore((s) => s.isPlayingSong);
   const isOtherAudioActive = useDemoStore((s) => s.isOtherAudioActive);
-  const appLockEnabled = useDemoStore((s) => s.appLockEnabled);
-  const isAppLocked = useDemoStore((s) => s.isAppLocked);
-  const lockAppNow = useDemoStore((s) => s.lockAppNow);
-
-  useEffect(() => {
-    if (!appLockEnabled) return;
-    const onVis = () => {
-      if (document.visibilityState === 'hidden') {
-        lockAppNow();
-      }
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, [appLockEnabled, lockAppNow]);
 
   // Persistent app-wide Mixtape audio playback (ducks cleanly when voice notes or Wrapped audio play)
   useEffect(() => {
@@ -66,6 +51,7 @@ export function App() {
     if (!shouldPlay) return;
 
     const id = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       const { mixtapeElapsedSec, setMixtapeElapsedSec } = useDemoStore.getState();
       setMixtapeElapsedSec(mixtapeElapsedSec + 1 >= 252 ? 0 : mixtapeElapsedSec + 1);
     }, 1000);
@@ -146,10 +132,8 @@ export function App() {
           {activeOverlay === 'audio-scrapbook' && <AudioScrapbookDrawer key="audio-scrapbook" />}
           {activeOverlay === 'book-studio' && <BookStudioScreen key="book-studio" />}
           {activeOverlay === 'little-things' && <LittleThingsSheet key="little-things" />}
-          {activeOverlay === 'app-lock' && <AppLockSettingsSheet key="app-lock" />}
           {activeOverlay === 'profile-names' && <ProfileNamesSheet key="profile-names" />}
           {activeOverlay === 'feedback-survey' && <FeedbackSurveySheet key="feedback-survey" />}
-          {isAppLocked && <AppLockShield key="app-lock-shield" />}
         </AnimatePresence>
 
         {/* Milestone Celebration Modal */}

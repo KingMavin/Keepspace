@@ -39,10 +39,10 @@ export const StorageAndBackupScreen: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'keepsake-encrypted-archive.keepsake.json';
+    a.download = 'keepsake-archive.json';
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Exported portable .keepsake.json archive');
+    showToast('Exported portable .json archive');
   };
 
   return (
@@ -70,7 +70,7 @@ export const StorageAndBackupScreen: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <HardDrive className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.6} />
-              <h3 className="text-sm font-bold">On This iPhone</h3>
+              <h3 className="text-sm font-bold">On This Device</h3>
             </div>
             <span className="text-xs font-bold text-[var(--accent-primary)]">{localMb} MB used</span>
           </div>
@@ -147,7 +147,7 @@ export const StorageAndBackupScreen: React.FC = () => {
             onClick={handleExportArchive}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] py-2.5 text-xs font-semibold"
           >
-            <Download className="h-3.5 w-3.5" strokeWidth={1.6} /> Export Offline Archive (.zip)
+            <Download className="h-3.5 w-3.5" strokeWidth={1.6} /> Export Offline Archive (.json)
           </button>
           <button
             type="button"

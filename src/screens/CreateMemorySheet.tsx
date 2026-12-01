@@ -21,7 +21,7 @@ import { BottomSheet } from '../components/layout/BottomSheet';
 import { SAMPLE_PHOTOS } from '../core/demoData';
 import { haptics } from '../core/haptics';
 import { MixtapeSong } from '../core/types';
-import { useDemoStore } from '../core/useDemoStore';
+import { getLocalIsoDate, useDemoStore } from '../core/useDemoStore';
 
 interface Props {
   initialMode?: 'single' | 'batch';
@@ -54,7 +54,7 @@ export const CreateMemorySheet: React.FC<Props> = ({ initialMode = 'single' }) =
   const [body, setBody] = useState('');
   const [backNote, setBackNote] = useState('');
   const [showBackNote, setShowBackNote] = useState(false);
-  const [memoryDate, setMemoryDate] = useState(new Date().toISOString().slice(0, 10));
+  const [memoryDate, setMemoryDate] = useState(getLocalIsoDate());
   const [photoUrl, setPhotoUrl] = useState<string>(SAMPLE_PHOTOS[0].url);
   const [includePhoto, setIncludePhoto] = useState(true);
   const [locationLabel, setLocationLabel] = useState('London, Soho');
@@ -205,7 +205,7 @@ export const CreateMemorySheet: React.FC<Props> = ({ initialMode = 'single' }) =
       type: 'voice',
       title: label,
       body: 'Spoken note saved to Timeline.',
-      memoryDate: new Date().toISOString().slice(0, 10),
+      memoryDate: getLocalIsoDate(),
       voiceDuration: dur,
       voiceLabel: label,
     });

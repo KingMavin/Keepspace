@@ -162,7 +162,14 @@ export const HomeScreen: React.FC = () => {
                   ? 'A surprise awaits\u2026'
                   : topCountdown.title}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--accent-primary)]">28 days left</p>
+              <p className="text-[11px] font-semibold text-[var(--accent-primary)]">
+                {(() => {
+                  const target = new Date(`${topCountdown.targetDate}T00:00:00`).getTime();
+                  const today = new Date().setHours(0, 0, 0, 0);
+                  const diff = Math.max(0, Math.ceil((target - today) / 86400000));
+                  return diff === 0 ? 'Today!' : `${diff} ${diff === 1 ? 'day' : 'days'} left`;
+                })()}
+              </p>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 text-[var(--text-secondary)]" />

@@ -44,8 +44,13 @@ export const OnboardingFlow: React.FC = () => {
   const setGuestMode = useDemoStore((s) => s.setGuestMode);
   const showToast = useDemoStore((s) => s.showToast);
 
-  // Screen 1 Auth Sheet state
+  // Screen 1 Auth Sheet & Legal Consent state
   const [authModalOpen, setAuthModalOpen] = useState<'signup' | 'signin' | null>(null);
+  const [legalAgreed, setLegalAgreed] = useState(false);
+  const [legalHint, setLegalHint] = useState(false);
+  const [inviteCodeOpen, setInviteCodeOpen] = useState(false);
+  const [inviteCodeInput, setInviteCodeInput] = useState('');
+  const [inviteCodeError, setInviteCodeError] = useState('');
   const [birthYear, setBirthYear] = useState('2001');
   const [email, setEmail] = useState('julian@keepsake.app');
   const [ageError, setAgeError] = useState('');
@@ -165,9 +170,35 @@ export const OnboardingFlow: React.FC = () => {
           </div>
 
           <div className="space-y-2.5">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] px-3.5 py-2.5 text-left">
+              <input
+                type="checkbox"
+                checked={legalAgreed}
+                onChange={(e) => {
+                  setLegalAgreed(e.target.checked);
+                  if (e.target.checked) setLegalHint(false);
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent-primary)]"
+              />
+              <span className="text-[11px] leading-snug text-[var(--text-secondary)]">
+                I confirm I am <strong className="text-[var(--text-primary)]">18 or older</strong> and agree to the{' '}
+                <strong className="text-[var(--text-primary)]">Terms &amp; Privacy Policy</strong>.
+              </span>
+            </label>
+            {legalHint && (
+              <p className="text-center text-[11px] font-semibold text-rose-500">
+                Please confirm you are 18+ and agree to the Terms first.
+              </p>
+            )}
+
             <button
               type="button"
               onClick={() => {
+                if (!legalAgreed) {
+                  setLegalHint(true);
+                  haptics.warning();
+                  return;
+                }
                 setGuestMode();
                 setOnboardingStep(2);
               }}
@@ -180,6 +211,11 @@ export const OnboardingFlow: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
+                  if (!legalAgreed) {
+                    setLegalHint(true);
+                    haptics.warning();
+                    return;
+                  }
                   signInOneTap('Google');
                   setOnboardingStep(2);
                 }}
@@ -190,6 +226,11 @@ export const OnboardingFlow: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
+                  if (!legalAgreed) {
+                    setLegalHint(true);
+                    haptics.warning();
+                    return;
+                  }
                   signInOneTap('Apple');
                   setOnboardingStep(2);
                 }}
@@ -199,13 +240,37 @@ export const OnboardingFlow: React.FC = () => {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setAuthModalOpen('signin')}
-              className="w-full py-1.5 text-center text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              Already have a Space? Sign In with Email
-            </button>
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!legalAgreed) {
+                    setLegalHint(true);
+                    haptics.warning();
+                    return;
+                  }
+                  setInviteCodeError('');
+                  setInviteCodeOpen(true);
+                }}
+                className="flex-1 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/8 py-2 text-center text-xs font-semibold text-[var(--accent-primary)]"
+              >
+                I Have an Invite Code
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!legalAgreed) {
+                    setLegalHint(true);
+                    haptics.warning();
+                    return;
+                  }
+                  setAuthModalOpen('signin');
+                }}
+                className="flex-1 py-2 text-center text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Sign In with Email
+              </button>
+            </div>
           </div>
         </motion.div>
       )}
@@ -698,6 +763,63 @@ export const OnboardingFlow: React.FC = () => {
           )}
         </motion.div>
       )}
+
+      {/* Invite Code Entry Modal */}
+      <AnimatePresence>
+        {inviteCodeOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-40 flex items-end bg-black/50 backdrop-blur-xs"
+          >
+            <motion.form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cleaned = inviteCodeInput.trim().toUpperCase();
+                if (cleaned.length < 6) {
+                  setInviteCodeError('Enter the invite code from your partner (e.g. KS-7H3Q-9XPA).');
+                  return;
+                }
+                setInviteCodeOpen(false);
+                useDemoStore.getState().switchPersona('elena');
+                setUnwrapped(false);
+                setOnboardingStep(5);
+              }}
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              className="w-full rounded-t-3xl border-t border-[var(--border-token)] bg-[var(--bg-card)] p-5 pb-8"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="keepsake-heading text-xl">Enter Invite Code</h3>
+                <button type="button" onClick={() => setInviteCodeOpen(false)} className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Close
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Paste the gift code or link your partner or best friend shared with you.
+              </p>
+              <input
+                value={inviteCodeInput}
+                onChange={(e) => {
+                  setInviteCodeInput(e.target.value);
+                  setInviteCodeError('');
+                }}
+                placeholder="KS-7H3Q-9XPA"
+                className="mt-4 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3.5 py-3 text-center text-sm font-bold tracking-[0.18em] uppercase outline-none"
+              />
+              {inviteCodeError && <p className="mt-2 text-xs font-semibold text-rose-500">{inviteCodeError}</p>}
+              <button
+                type="submit"
+                className="mt-4 w-full rounded-2xl bg-[var(--accent-primary)] py-3.5 text-sm font-semibold text-[var(--accent-contrast)]"
+              >
+                Open Gift Invite
+              </button>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Email Sign In / Age Modal */}
       <AnimatePresence>

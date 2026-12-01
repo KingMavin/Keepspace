@@ -114,6 +114,7 @@ export const PlayAndLettersScreen: React.FC = () => {
       return;
     }
     const id = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       setBarHeights(mixtapeAudio.getCalmWaveHeights(28, performance.now(), true));
     }, 65);
     return () => window.clearInterval(id);
@@ -132,7 +133,10 @@ export const PlayAndLettersScreen: React.FC = () => {
     useDemoStore.setState({ activeSongId: mixtape[nextIdx].id, isPlayingSong: true });
   };
 
-  const calBase = useMemo(() => new Date(2026, 11 + calMonthOffset, 1), [calMonthOffset]);
+  const calBase = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth() + calMonthOffset, 1);
+  }, [calMonthOffset]);
   const calYear = calBase.getFullYear();
   const calMonth = calBase.getMonth();
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -157,6 +161,10 @@ export const PlayAndLettersScreen: React.FC = () => {
   const handleIcsUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 512 * 1024) {
+      showToast('Calendar file is too large (max 512 KB)');
+      return;
+    }
     try {
       const txt = await file.text();
       const summary = txt.match(/SUMMARY:(.+)/)?.[1]?.trim() || file.name.replace(/\.ics$/i, '');
@@ -622,17 +630,6 @@ export const PlayAndLettersScreen: React.FC = () => {
                   </span>
                 </div>
 
-                {currentSong.youtubeId && isPlayingSong && (
-                  <div className="mx-auto my-3 h-16 w-16 overflow-hidden rounded-full border-2 border-white/60 bg-black shadow-lg">
-                    <iframe
-                      title={currentSong.title}
-                      src={`https://www.youtube.com/embed/${currentSong.youtubeId}?autoplay=1&enablejsapi=1`}
-                      className="h-16 w-16 border-0"
-                      allow="autoplay; encrypted-media"
-                    />
-                  </div>
-                )}
-
                 <div className="my-4 flex h-16 items-center justify-between gap-[3px] rounded-xl border border-white/20 bg-black/25 px-3 py-2">
                   {barHeights.map((pct, idx) => {
                     const passed = idx / barHeights.length <= mixtapeElapsedSec / totalSec;
@@ -748,7 +745,7 @@ export const PlayAndLettersScreen: React.FC = () => {
                       <a
                         href={song.externalUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         aria-label="Open link"
                         className="rounded-lg p-1.5 text-[var(--accent-primary)]"
                       >

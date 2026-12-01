@@ -182,6 +182,7 @@ interface DemoStore {
   showToast: (message: string, undoMemoryId?: string) => void;
   clearToast: () => void;
   dismissMilestone: () => void;
+  wipeLocalDeviceData: () => void;
   resetDemo: () => void;
 }
 
@@ -190,9 +191,38 @@ const PERSONA_NAMES: Record<PersonaId, string> = {
   elena: 'Elena',
 };
 
+export function getLocalIsoDate(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const ALLOWED_MUSIC_HOSTS = new Set([
+  'open.spotify.com',
+  'music.apple.com',
+  'youtube.com',
+  'www.youtube.com',
+  'youtu.be',
+  'music.youtube.com',
+]);
+
+function sanitizeMusicUrl(raw?: string): string | undefined {
+  if (!raw?.trim()) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:' || !ALLOWED_MUSIC_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return undefined;
+    }
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 function detectMusicProvider(url?: string): { provider: MixtapeSong['provider']; youtubeId?: string } {
-  if (!url) return { provider: 'keepsake' };
-  const clean = url.trim();
+  const clean = sanitizeMusicUrl(url);
+  if (!clean) return { provider: 'keepsake' };
   const ytMatch = clean.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|music\.youtube\.com\/watch\?v=)([A-Za-z0-9_-]{11})/);
   if (ytMatch?.[1]) return { provider: 'youtube', youtubeId: ytMatch[1] };
   if (clean.includes('youtu.be') || clean.includes('youtube.com')) return { provider: 'youtube' };
@@ -436,11 +466,15 @@ export const useDemoStore = create<DemoStore>()(
 
       addMemory: (input) =>
         set((s) => {
+          if (s.spaceStatus === 'partner_left') {
+            return { toast: { id: Date.now(), message: 'This archived space is read-only' } };
+          }
+          const authorName = s.profiles[s.activePersona]?.firstName || PERSONA_NAMES[s.activePersona];
           const newMem: MemoryItem = {
             ...input,
             id: `mem-${Date.now()}`,
             authorId: s.activePersona,
-            authorName: PERSONA_NAMES[s.activePersona],
+            authorName,
             createdAt: Date.now(),
             hiddenForUsers: [],
           };
@@ -456,11 +490,15 @@ export const useDemoStore = create<DemoStore>()(
 
       addMemoriesBatch: (items) =>
         set((s) => {
+          if (s.spaceStatus === 'partner_left') {
+            return { toast: { id: Date.now(), message: 'This archived space is read-only' } };
+          }
+          const authorName = s.profiles[s.activePersona]?.firstName || PERSONA_NAMES[s.activePersona];
           const created: MemoryItem[] = items.map((item, idx) => ({
             ...item,
             id: `mem-batch-${Date.now()}-${idx}`,
             authorId: s.activePersona,
-            authorName: PERSONA_NAMES[s.activePersona],
+            authorName,
             createdAt: Date.now(),
             hiddenForUsers: [],
           }));
@@ -486,10 +524,16 @@ export const useDemoStore = create<DemoStore>()(
       },
 
       updateBackNote: (id, note) =>
-        set((s) => ({
-          memories: s.memories.map((m) => (m.id === id ? { ...m, backNote: note } : m)),
-          toast: { id: Date.now(), message: 'Note on back saved' },
-        })),
+        set((s) => {
+          const item = s.memories.find((m) => m.id === id);
+          if (!item || item.authorId !== s.activePersona) {
+            return { toast: { id: Date.now(), message: 'Only the author can edit this note' } };
+          }
+          return {
+            memories: s.memories.map((m) => (m.id === id ? { ...m, backNote: note } : m)),
+            toast: { id: Date.now(), message: 'Note on back saved' },
+          };
+        }),
 
       updateBackStamp: (id, stamp) =>
         set((s) => ({
@@ -503,16 +547,22 @@ export const useDemoStore = create<DemoStore>()(
           ),
           activeOverlay: 'none',
           selectedMemoryId: null,
-          toast: { id: Date.now(), message: `Hidden from ${PERSONA_NAMES[s.activePersona]}'s timeline only`, undoMemoryId: id },
+          toast: { id: Date.now(), message: `Hidden from ${s.profiles[s.activePersona]?.firstName || PERSONA_NAMES[s.activePersona]}'s timeline only`, undoMemoryId: id },
         })),
 
       deleteMemoryForBoth: (id) =>
-        set((s) => ({
-          memories: s.memories.map((m) => (m.id === id ? { ...m, isDeletedForAll: true } : m)),
-          activeOverlay: 'none',
-          selectedMemoryId: null,
-          toast: { id: Date.now(), message: 'Deleted for both partners', undoMemoryId: id },
-        })),
+        set((s) => {
+          const item = s.memories.find((m) => m.id === id);
+          if (!item || item.authorId !== s.activePersona) {
+            return { toast: { id: Date.now(), message: 'Only the author can delete for both' } };
+          }
+          return {
+            memories: s.memories.map((m) => (m.id === id ? { ...m, isDeletedForAll: true } : m)),
+            activeOverlay: 'none',
+            selectedMemoryId: null,
+            toast: { id: Date.now(), message: 'Deleted for both partners', undoMemoryId: id },
+          };
+        }),
 
       undoLastDelete: (id) =>
         set((s) => ({
@@ -525,22 +575,27 @@ export const useDemoStore = create<DemoStore>()(
         })),
 
       addLetter: (title, body, promptUsed) =>
-        set((s) => ({
-          letters: [
-            {
-              id: `let-${Date.now()}`,
-              authorId: s.activePersona,
-              authorName: PERSONA_NAMES[s.activePersona],
-              title,
-              body,
-              promptUsed,
-              createdAt: Date.now(),
-              hiddenForUsers: [],
-            },
-            ...s.letters,
-          ],
-          toast: { id: Date.now(), message: 'Letter placed in Shared Journal' },
-        })),
+        set((s) => {
+          if (s.spaceStatus === 'partner_left') {
+            return { toast: { id: Date.now(), message: 'This archived space is read-only' } };
+          }
+          return {
+            letters: [
+              {
+                id: `let-${Date.now()}`,
+                authorId: s.activePersona,
+                authorName: s.profiles[s.activePersona]?.firstName || PERSONA_NAMES[s.activePersona],
+                title,
+                body,
+                promptUsed,
+                createdAt: Date.now(),
+                hiddenForUsers: [],
+              },
+              ...s.letters,
+            ],
+            toast: { id: Date.now(), message: 'Letter sent to space' },
+          };
+        }),
 
       promoteLetterToStory: (letterId) =>
         set((s) => {
@@ -553,7 +608,7 @@ export const useDemoStore = create<DemoStore>()(
             type: 'text',
             title: letter.title,
             body: letter.body,
-            memoryDate: new Date().toISOString().slice(0, 10),
+            memoryDate: getLocalIsoDate(),
             createdAt: Date.now(),
             locationLabel: 'Journal Entry',
             hiddenForUsers: [],
@@ -716,7 +771,7 @@ export const useDemoStore = create<DemoStore>()(
       addMixtapeSong: (title, artist, dedication, externalUrl, hasVoiceIntro) =>
         set((s) => {
           const { provider, youtubeId } = detectMusicProvider(externalUrl);
-          const cleanUrl = externalUrl?.trim() || undefined;
+          const cleanUrl = sanitizeMusicUrl(externalUrl);
           const newSong: MixtapeSong = {
             id: `song-${Date.now()}`,
             title: title.trim() || 'Untitled Track',
@@ -733,7 +788,12 @@ export const useDemoStore = create<DemoStore>()(
             mixtape: [newSong, ...s.mixtape],
             activeSongId: newSong.id,
             isPlayingSong: true,
-            toast: { id: Date.now(), message: `Added "${newSong.title}" to Our Mixtape` },
+            toast: {
+              id: Date.now(),
+              message: externalUrl?.trim() && !cleanUrl
+                ? 'Added song (only https Spotify/Apple/YouTube links allowed)'
+                : `Added "${newSong.title}" to Our Mixtape`,
+            },
           };
         }),
 
@@ -855,6 +915,15 @@ export const useDemoStore = create<DemoStore>()(
       clearToast: () => set({ toast: null }),
       dismissMilestone: () => set({ milestoneBannerCount: null }),
 
+      wipeLocalDeviceData: () => {
+        try {
+          window.localStorage.removeItem('keepsake-demo-v9');
+        } catch {
+          // ignore
+        }
+        get().resetDemo();
+      },
+
       resetDemo: () =>
         set({
           showSplash: false,
@@ -907,7 +976,38 @@ export const useDemoStore = create<DemoStore>()(
         }),
     }),
     {
-      name: 'keepsake-demo-v8',
+      name: 'keepsake-demo-v9',
+      version: 9,
+      partialize: (state) => ({
+        previewNoticeAccepted: state.previewNoticeAccepted,
+        installPromptDismissed: state.installPromptDismissed,
+        seenScreenGuides: state.seenScreenGuides,
+        activePersona: state.activePersona,
+        isSignedIn: state.isSignedIn,
+        profiles: state.profiles,
+        spaceName: state.spaceName,
+        spaceType: state.spaceType,
+        relationshipStartDate: state.relationshipStartDate,
+        spaceStatus: state.spaceStatus,
+        subscriptionTier: state.subscriptionTier,
+        themesByPersona: state.themesByPersona,
+        atmosphereEnabled: state.atmosphereEnabled,
+        lastBackupAt: state.lastBackupAt,
+        memories: state.memories,
+        letters: state.letters,
+        countdowns: state.countdowns,
+        quizzes: state.quizzes,
+        capsules: state.capsules,
+        bucketList: state.bucketList,
+        archivedSpaces: state.archivedSpaces,
+        mixtape: state.mixtape,
+        activeSongId: state.activeSongId,
+        cheatSheetByPersona: state.cheatSheetByPersona,
+        smartHintsEnabled: state.smartHintsEnabled,
+        dismissedHintIds: state.dismissedHintIds,
+        calendarEvents: state.calendarEvents,
+        photoHashes: state.photoHashes,
+      }),
     }
   )
 );
