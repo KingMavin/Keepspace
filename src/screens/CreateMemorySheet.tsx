@@ -18,6 +18,7 @@ import {
 import exifr from 'exifr';
 import { AutoTextarea } from '../components/layout/AutoTextarea';
 import { BottomSheet } from '../components/layout/BottomSheet';
+import { SafeDateInput } from '../components/layout/SafeDateInput';
 import { SAMPLE_PHOTOS } from '../core/demoData';
 import { haptics } from '../core/haptics';
 import { MixtapeSong } from '../core/types';
@@ -304,16 +305,15 @@ export const CreateMemorySheet: React.FC<Props> = ({ initialMode = 'single' }) =
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="block">
-              <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Date</span>
-              <input
-                type="date"
+          <div className="space-y-2.5">
+            <div className="block">
+              <span className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">Date</span>
+              <SafeDateInput
+                ariaLabel="Memory date"
                 value={memoryDate}
-                onChange={(e) => setMemoryDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-primary)] px-3 py-2 text-xs"
+                onChange={setMemoryDate}
               />
-            </label>
+            </div>
             <label className="block">
               <span className="text-[11px] font-semibold text-[var(--text-secondary)]">City</span>
               <input

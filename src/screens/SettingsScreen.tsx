@@ -4,8 +4,10 @@ import {
   Calendar,
   ChevronRight,
   Crown,
+  FileText,
   HardDrive,
   HeartCrack,
+  Layers,
   Lock,
   MessageSquareHeart,
   Mic,
@@ -23,6 +25,8 @@ export const SettingsScreen: React.FC = () => {
   const spaceType = useDemoStore((s) => s.spaceType);
   const subscriptionTier = useDemoStore((s) => s.subscriptionTier);
   const archivedSpaces = useDemoStore((s) => s.archivedSpaces);
+  const spaces = useDemoStore((s) => s.spaces);
+  const activeSpaceId = useDemoStore((s) => s.activeSpaceId);
   const lastBackupAt = useDemoStore((s) => s.lastBackupAt);
   const smartHintsEnabled = useDemoStore((s) => s.smartHintsEnabled);
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
@@ -30,6 +34,8 @@ export const SettingsScreen: React.FC = () => {
   const openInstallPrompt = useDemoStore((s) => s.openInstallPrompt);
 
   const curProfile = profiles[activePersona];
+
+  const totalSpacesCount = 1 + spaces.filter((sp) => sp.id !== activeSpaceId).length;
 
   const planLabel =
     subscriptionTier === 'couple_plus'
@@ -170,6 +176,8 @@ export const SettingsScreen: React.FC = () => {
           {row('Storage & Backup', `Last backed up: ${lastBackupAt}`, HardDrive, () => setActiveOverlay('storage-backup'))}
           {row('Keepsake Plus', planLabel, Crown, () => setActiveOverlay('paywall'))}
           {row('Add to Home Screen', 'Install as a phone app', Smartphone, () => openInstallPrompt())}
+          {row('Terms & Conditions', 'Age 18+, billing & retention policy', FileText, () => setActiveOverlay('legal-terms'))}
+          {row('Privacy Policy', 'Encryption, export & deletion rights', Lock, () => setActiveOverlay('legal-privacy'))}
         </div>
       </section>
 
@@ -179,8 +187,20 @@ export const SettingsScreen: React.FC = () => {
           Space
         </h2>
         <div className="space-y-2">
-          {row('Past Vault', `${archivedSpaces.length} saved`, Lock, () => setActiveOverlay('past-vault'))}
-          {row('Leave This Space', 'Archive, export, or leave quietly', HeartCrack, () => setActiveOverlay('turn-the-page'), true)}
+          {row(
+            'My Spaces & Switch Space',
+            `${totalSpacesCount} ${totalSpacesCount === 1 ? 'space' : 'spaces'} • Switch or create new`,
+            Layers,
+            () => setActiveOverlay('spaces-hub')
+          )}
+          {row('Past Vault', `${archivedSpaces.length} archived`, Lock, () => setActiveOverlay('past-vault'))}
+          {row(
+            'Permanently Leave Space',
+            'Archive to Past Vault or delete permanently',
+            HeartCrack,
+            () => setActiveOverlay('turn-the-page'),
+            true
+          )}
         </div>
       </section>
     </div>

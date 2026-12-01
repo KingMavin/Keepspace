@@ -14,6 +14,7 @@ import { BookStudioScreen } from './screens/BookStudioScreen';
 import { CreateMemorySheet } from './screens/CreateMemorySheet';
 import { FeedbackSurveySheet } from './screens/FeedbackSurveySheet';
 import { HomeScreen } from './screens/HomeScreen';
+import { LegalDocModal } from './screens/LegalDocModal';
 import { LittleThingsSheet } from './screens/LittleThingsSheet';
 import { MemoryDetailModal } from './screens/MemoryDetailModal';
 import { OnboardingFlow } from './screens/OnboardingFlow';
@@ -22,6 +23,7 @@ import { PlayAndLettersScreen } from './screens/PlayAndLettersScreen';
 import { ProfileNamesSheet } from './screens/ProfileNamesSheet';
 import { SamplePreviewNotice } from './screens/SamplePreviewNotice';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { SpacesHubScreen } from './screens/SpacesHubScreen';
 import { SplashScreen } from './screens/SplashScreen';
 import { StorageAndBackupScreen } from './screens/StorageAndBackupScreen';
 import { ThemeStudioScreen } from './screens/ThemeStudioScreen';
@@ -39,6 +41,7 @@ export function App() {
   const milestoneBannerCount = useDemoStore((s) => s.milestoneBannerCount);
   const dismissMilestone = useDemoStore((s) => s.dismissMilestone);
   const openMemoryDetail = useDemoStore((s) => s.openMemoryDetail);
+  const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
   const memories = useDemoStore((s) => s.memories);
   const activeSongId = useDemoStore((s) => s.activeSongId);
   const isPlayingSong = useDemoStore((s) => s.isPlayingSong);
@@ -133,6 +136,13 @@ export function App() {
           {activeOverlay === 'book-studio' && <BookStudioScreen key="book-studio" />}
           {activeOverlay === 'little-things' && <LittleThingsSheet key="little-things" />}
           {activeOverlay === 'profile-names' && <ProfileNamesSheet key="profile-names" />}
+          {activeOverlay === 'spaces-hub' && <SpacesHubScreen key="spaces-hub" />}
+          {activeOverlay === 'legal-terms' && (
+            <LegalDocModal key="legal-terms" doc="terms" onClose={() => setActiveOverlay('none')} />
+          )}
+          {activeOverlay === 'legal-privacy' && (
+            <LegalDocModal key="legal-privacy" doc="privacy" onClose={() => setActiveOverlay('none')} />
+          )}
           {activeOverlay === 'feedback-survey' && <FeedbackSurveySheet key="feedback-survey" />}
         </AnimatePresence>
 

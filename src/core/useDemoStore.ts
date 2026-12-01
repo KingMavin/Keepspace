@@ -13,6 +13,7 @@ import {
   PersonaId,
   PersonProfile,
   QuizItem,
+  SavedSpace,
   SpaceStatus,
   SpaceType,
   SubscriptionTier,
@@ -56,6 +57,8 @@ interface DemoStore {
   activePersona: PersonaId;
 
   // Space, Auth & Security
+  activeSpaceId: string;
+  spaces: SavedSpace[];
   isSignedIn: boolean;
   profiles: Record<PersonaId, PersonProfile>;
   spaceName: string;
@@ -178,6 +181,9 @@ interface DemoStore {
   deleteCurrentSpaceCleanly: () => void;
   deleteArchivedSpace: (id: string) => void;
   startNewSpaceFlow: () => void;
+  switchSpace: (spaceId: string) => void;
+  createNewSpace: (name: string, type: SpaceType) => boolean;
+  importArchiveJson: (rawJson: string) => { ok: boolean; message: string };
 
   showToast: (message: string, undoMemoryId?: string) => void;
   clearToast: () => void;
@@ -245,6 +251,8 @@ export const useDemoStore = create<DemoStore>()(
       onboardingStep: 1,
       activePersona: 'julian',
 
+      activeSpaceId: 'space-primary',
+      spaces: [],
       isSignedIn: true,
       profiles: INITIAL_PROFILES,
       spaceName: 'Elena & Julian',
@@ -324,7 +332,9 @@ export const useDemoStore = create<DemoStore>()(
         }),
       signInOneTap: (method) =>
         set({
-          isSignedIn: true,
+          activeSpaceId: 'space-primary',
+      spaces: [],
+      isSignedIn: true,
           toast: { id: Date.now(), message: `Signed in with ${method} — ready to invite or back up` },
         }),
       setGuestMode: () => set({ isSignedIn: false }),
@@ -911,6 +921,153 @@ export const useDemoStore = create<DemoStore>()(
           toast: { id: Date.now(), message: 'Starting fresh — keeping your existing account & Plus perks!' },
         }),
 
+      switchSpace: (spaceId) =>
+        set((s) => {
+          if (spaceId === s.activeSpaceId) {
+            return { activeTab: 'home', activeOverlay: 'none' };
+          }
+          const currentSnapshot: SavedSpace = {
+            id: s.activeSpaceId,
+            spaceName: s.spaceName || 'Our Space',
+            spaceType: s.spaceType,
+            relationshipStartDate: s.relationshipStartDate,
+            spaceStatus: s.spaceStatus === 'partner_left' ? 'partner_left' : 'active',
+            memories: s.memories,
+            letters: s.letters,
+            countdowns: s.countdowns,
+            quizzes: s.quizzes,
+            capsules: s.capsules,
+            bucketList: s.bucketList,
+            mixtape: s.mixtape,
+            calendarEvents: s.calendarEvents,
+            createdAt: Date.now(),
+          };
+          const otherSpaces = s.spaces.filter((sp) => sp.id !== s.activeSpaceId);
+          const allSpaces = [currentSnapshot, ...otherSpaces];
+          const target = allSpaces.find((sp) => sp.id === spaceId);
+          if (!target) return s;
+          return {
+            spaces: allSpaces,
+            activeSpaceId: target.id,
+            spaceName: target.spaceName,
+            spaceType: target.spaceType,
+            relationshipStartDate: target.relationshipStartDate,
+            spaceStatus: target.spaceStatus,
+            memories: target.memories,
+            letters: target.letters,
+            countdowns: target.countdowns,
+            quizzes: target.quizzes,
+            capsules: target.capsules,
+            bucketList: target.bucketList,
+            mixtape: target.mixtape,
+            activeSongId: target.mixtape[0]?.id ?? null,
+            calendarEvents: target.calendarEvents,
+            activeTab: 'home',
+            activeOverlay: 'none',
+            toast: { id: Date.now(), message: `Switched to ${target.spaceName}` },
+          };
+        }),
+
+      createNewSpace: (name, type) => {
+        const s = get();
+        const currentSnapshot: SavedSpace = {
+          id: s.activeSpaceId,
+          spaceName: s.spaceName || 'Our Space',
+          spaceType: s.spaceType,
+          relationshipStartDate: s.relationshipStartDate,
+          spaceStatus: s.spaceStatus === 'partner_left' ? 'partner_left' : 'active',
+          memories: s.memories,
+          letters: s.letters,
+          countdowns: s.countdowns,
+          quizzes: s.quizzes,
+          capsules: s.capsules,
+          bucketList: s.bucketList,
+          mixtape: s.mixtape,
+          calendarEvents: s.calendarEvents,
+          createdAt: Date.now(),
+        };
+        const merged = [currentSnapshot, ...s.spaces.filter((sp) => sp.id !== s.activeSpaceId)];
+        if (s.subscriptionTier === 'free') {
+          const sameTypeCount = merged.filter((sp) => sp.spaceType === type).length;
+          if (sameTypeCount >= 1) {
+            set({
+              spaces: merged,
+              activeOverlay: 'paywall',
+              toast: {
+                id: Date.now(),
+                message: `Free plan includes 1 ${type === 'duo_friends' ? 'Best Friends' : 'Couple'} space — upgrade for unlimited spaces.`,
+              },
+            });
+            return false;
+          }
+        }
+        const newId = `space-${Date.now()}`;
+        const cleanName = name.trim() || (type === 'duo_friends' ? 'Best Friends Space' : 'Our Space');
+        const created: SavedSpace = {
+          id: newId,
+          spaceName: cleanName,
+          spaceType: type,
+          relationshipStartDate: '',
+          spaceStatus: 'active',
+          memories: [],
+          letters: [],
+          countdowns: [],
+          quizzes: [],
+          capsules: [],
+          bucketList: [],
+          mixtape: [],
+          calendarEvents: [],
+          createdAt: Date.now(),
+        };
+        set({
+          spaces: [created, ...merged],
+          activeSpaceId: newId,
+          spaceName: cleanName,
+          spaceType: type,
+          relationshipStartDate: '',
+          spaceStatus: 'active',
+          memories: [],
+          letters: [],
+          countdowns: [],
+          quizzes: [],
+          capsules: [],
+          bucketList: [],
+          mixtape: [],
+          activeSongId: null,
+          calendarEvents: [],
+          activeTab: 'home',
+          activeOverlay: 'none',
+          toast: { id: Date.now(), message: `Created "${cleanName}"` },
+        });
+        return true;
+      },
+
+      importArchiveJson: (rawJson) => {
+        try {
+          const parsed = JSON.parse(rawJson);
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.memories)) {
+            return { ok: false, message: 'Invalid backup file — missing memories list.' };
+          }
+          set((s) => ({
+            spaceName: typeof parsed.spaceName === 'string' && parsed.spaceName.trim() ? parsed.spaceName.trim() : s.spaceName,
+            memories: parsed.memories,
+            letters: Array.isArray(parsed.letters) ? parsed.letters : s.letters,
+            countdowns: Array.isArray(parsed.countdowns) ? parsed.countdowns : s.countdowns,
+            quizzes: Array.isArray(parsed.quizzes) ? parsed.quizzes : s.quizzes,
+            capsules: Array.isArray(parsed.capsules) ? parsed.capsules : s.capsules,
+            bucketList: Array.isArray(parsed.bucketList) ? parsed.bucketList : s.bucketList,
+            mixtape: Array.isArray(parsed.mixtape) ? parsed.mixtape : s.mixtape,
+            toast: {
+              id: Date.now(),
+              message: `Restored ${parsed.memories.length} memories from backup!`,
+            },
+          }));
+          return { ok: true, message: `Restored ${parsed.memories.length} memories.` };
+        } catch {
+          return { ok: false, message: 'Could not read JSON backup file.' };
+        }
+      },
+
       showToast: (message, undoMemoryId) => set({ toast: { id: Date.now(), message, undoMemoryId } }),
       clearToast: () => set({ toast: null }),
       dismissMilestone: () => set({ milestoneBannerCount: null }),
@@ -935,7 +1092,9 @@ export const useDemoStore = create<DemoStore>()(
           selectedMemoryId: null,
           onboardingStep: 1,
           activePersona: 'julian',
-          isSignedIn: true,
+          activeSpaceId: 'space-primary',
+      spaces: [],
+      isSignedIn: true,
           profiles: INITIAL_PROFILES,
           spaceName: 'Elena & Julian',
           spaceType: 'couple',
@@ -983,6 +1142,8 @@ export const useDemoStore = create<DemoStore>()(
         installPromptDismissed: state.installPromptDismissed,
         seenScreenGuides: state.seenScreenGuides,
         activePersona: state.activePersona,
+        activeSpaceId: state.activeSpaceId,
+        spaces: state.spaces,
         isSignedIn: state.isSignedIn,
         profiles: state.profiles,
         spaceName: state.spaceName,

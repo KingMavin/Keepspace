@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, FileText, Music, ShoppingBag } from 'lucide-react';
-import { SAMPLE_PHOTOS } from '../core/demoData';
 import { haptics } from '../core/haptics';
 import { useDemoStore } from '../core/useDemoStore';
 
@@ -31,6 +30,7 @@ const PAPER_STOCKS: Array<{ id: PaperStock; label: string; bg: string; swatch: s
 export const BookStudioScreen: React.FC = () => {
   const spaceName = useDemoStore((s) => s.spaceName);
   const profiles = useDemoStore((s) => s.profiles);
+  const memories = useDemoStore((s) => s.memories);
   const setActiveOverlay = useDemoStore((s) => s.setActiveOverlay);
   const showToast = useDemoStore((s) => s.showToast);
 
@@ -40,17 +40,50 @@ export const BookStudioScreen: React.FC = () => {
   const [paper, setPaper] = useState<PaperStock>('cotton');
   const [spread, setSpread] = useState(1);
 
+  const photoMemories = memories.filter((m) => !m.isDeletedForAll && Boolean(m.photoUrl));
+  const activeMem = photoMemories.length ? photoMemories[(spread - 1) % photoMemories.length] : null;
+  const photo = activeMem
+    ? {
+        url: activeMem.photoUrl!,
+        label: activeMem.title,
+        date: activeMem.memoryDate,
+        location: activeMem.locationLabel || 'Together',
+      }
+    : null;
+
   const cover = COVERS[coverIdx];
   const paperMeta = PAPER_STOCKS.find((p) => p.id === paper) ?? PAPER_STOCKS[0];
-  const photo = SAMPLE_PHOTOS[(spread - 1) % SAMPLE_PHOTOS.length];
 
   const coverTitle =
-    nameMode === 'first'
-      ? `${profiles.elena.firstName} & ${profiles.julian.firstName}`
-      : `${profiles.elena.nickname || profiles.elena.firstName} & ${profiles.julian.nickname || profiles.julian.firstName}`;
+    profiles.elena.firstName && profiles.julian.firstName
+      ? nameMode === 'first'
+        ? `${profiles.elena.firstName} & ${profiles.julian.firstName}`
+        : `${profiles.elena.nickname || profiles.elena.firstName} & ${profiles.julian.nickname || profiles.julian.firstName}`
+      : spaceName || 'Our Keepsake';
 
   const [customTitle, setCustomTitle] = useState('');
+  const [orderPreviewOpen, setOrderPreviewOpen] = useState(false);
+  const visibleMemories = memories.filter((m) => !m.isDeletedForAll);
+  const pageCount = visibleMemories.length === 0 ? 0 : Math.max(2, visibleMemories.length * 2);
   const displayedTitle = customTitle.trim() || `${coverTitle} \u2022 Year One`;
+
+  const handleExportProof = () => {
+    if (visibleMemories.length === 0) {
+      showToast('Add at least 1 memory before exporting a book proof.');
+      return;
+    }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${displayedTitle}</title><style>body{font-family:Georgia,serif;background:#FAF6EE;color:#2B2118;max-width:680px;margin:40px auto;padding:24px;}h1{margin:0 0 8px;}.cover{background:${cover.bg};color:${cover.text};padding:32px;border-radius:16px;margin-bottom:32px;}.mem{border-top:1px solid #D8CBB8;padding:16px 0;}</style></head><body><div class="cover"><p style="font-size:11px;letter-spacing:2px;text-transform:uppercase;opacity:.8">Linen Edition • ${pageCount} pages</p><h1>${displayedTitle}</h1></div>${visibleMemories
+      .map((m) => `<div class="mem"><p style="font-size:12px;color:#7A6A58">${m.memoryDate}${m.locationLabel ? ' • ' + m.locationLabel : ''}</p><h2>${m.title}</h2><p>${m.body}</p></div>`)
+      .join('')}</body></html>`;
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'keepsake-book-proof.html';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Book proof downloaded (.html — open & Print to PDF)');
+  };
 
   return (
     <motion.div
@@ -68,9 +101,7 @@ export const BookStudioScreen: React.FC = () => {
           <ArrowLeft className="h-4 w-4" /> Back
         </button>
         <h2 className="keepsake-heading truncate text-lg">Book Studio</h2>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
-          Print Preview
-        </span>
+        <div className="w-12" />
       </div>
 
       <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 pb-8">
@@ -84,7 +115,9 @@ export const BookStudioScreen: React.FC = () => {
             <span className="pl-1 text-[8px] font-bold tracking-[0.2em] uppercase opacity-80">Linen Edition</span>
             <div className="pl-1">
               <p className="font-display text-base font-semibold leading-tight">{displayedTitle}</p>
-              <p className="font-hand mt-1 text-sm opacity-90">128 pages</p>
+              <p className="font-hand mt-1 text-sm opacity-90">
+                {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+              </p>
             </div>
           </div>
 
@@ -120,7 +153,9 @@ export const BookStudioScreen: React.FC = () => {
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
               }`}
             >
-              First Names ({profiles.elena.firstName} &amp; {profiles.julian.firstName})
+              {profiles.elena.firstName && profiles.julian.firstName
+                ? `First Names (${profiles.elena.firstName} & ${profiles.julian.firstName})`
+                : 'First Names'}
             </button>
             <button
               type="button"
@@ -131,7 +166,9 @@ export const BookStudioScreen: React.FC = () => {
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
               }`}
             >
-              Nicknames ({profiles.elena.nickname} &amp; {profiles.julian.nickname})
+              {profiles.elena.nickname && profiles.julian.nickname
+                ? `Nicknames (${profiles.elena.nickname} & ${profiles.julian.nickname})`
+                : 'Nicknames'}
             </button>
           </div>
 
@@ -216,70 +253,91 @@ export const BookStudioScreen: React.FC = () => {
               <div className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-5 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/15 to-transparent" />
 
               {/* LAYOUT 1: GALLERY MONOGRAPH */}
-              {layout === 'gallery' && (
-                <>
-                  <div className="flex flex-col justify-between p-3.5 pr-4">
-                    <div>
-                      <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#9A4A35]">
-                        Chapter 0{spread} &bull; {photo.date}
-                      </p>
-                      <h4 className="font-display mt-2 text-sm font-semibold leading-snug">{photo.label}</h4>
-                      <p className="mt-1.5 text-[10px] italic leading-relaxed text-[#5C4E42]">
-                        &ldquo;Kept quietly from {photo.location} with a small note tucked behind it.&rdquo;
-                      </p>
-                    </div>
-                    <div className="inline-flex w-fit items-center gap-1.5 rounded-md border border-[#CBBBA4] bg-white/55 px-2 py-1 text-[8px] font-bold text-[#6E5D4F]">
-                      <Music className="h-2.5 w-2.5 text-[#9A4A35]" /> Scan Song Stamp
-                    </div>
-                  </div>
-                  <div className="p-2 pl-2.5">
-                    <img src={photo.url} alt={photo.label} className="h-full min-h-[172px] w-full rounded-md object-cover" />
-                  </div>
-                </>
-              )}
-
-              {/* LAYOUT 2: TACTILE SCRAPBOOK */}
-              {layout === 'scrapbook' && (
-                <>
-                  <div className="flex items-center justify-center p-3 pr-3.5">
-                    <div className="relative -rotate-2 bg-white p-1.5 pb-3 shadow-md">
-                      <span className="absolute -top-1.5 left-1/2 h-2.5 w-8 -translate-x-1/2 rotate-1 bg-[#E7D8BE]/85" />
-                      <img src={photo.url} alt={photo.label} className="h-28 w-full object-cover" />
-                      <p className="font-hand mt-1 text-center text-xs">{photo.location}</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-between p-3.5 pl-4">
-                    <div>
-                      <span className="inline-block rounded-full border border-[#C05A3F]/40 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-[#C05A3F]">
-                        Note From Back
-                      </span>
-                      <p className="font-hand mt-2 text-base leading-snug text-[#2B2118]">
-                        &ldquo;Best afternoon walk we took all year.&rdquo;
-                      </p>
-                    </div>
-                    <p className="text-[9px] font-semibold text-[#6E5D4F]">
-                      {spaceName} &bull; {photo.date}
-                    </p>
-                  </div>
-                </>
-              )}
-
-              {/* LAYOUT 3: EDITORIAL CHRONICLE */}
-              {layout === 'chronicle' && (
-                <div className="col-span-2 p-2.5">
-                  <div className="flex h-full flex-col justify-between border border-[#B8A894] p-2">
-                    <img src={photo.url} alt={photo.label} className="h-24 w-full object-cover" />
-                    <div className="mt-2 grid grid-cols-2 gap-4 px-1">
-                      <div>
-                        <p className="text-[8px] font-bold uppercase tracking-widest text-[#9A4A35]">{photo.date}</p>
-                        <p className="font-display text-xs font-bold">{photo.label}</p>
-                      </div>
-                      <p className="text-[9.5px] leading-relaxed text-[#4E3F33]">
-                        Remembered in {photo.location}. Bucket list walk checked off and saved forever in hardcover.
-                      </p>
-                    </div>
-                  </div>
+              {!photo ? (
+                <div className="col-span-2 flex flex-col items-center justify-center p-6 text-center">
+                  <BookOpen className="h-6 w-6 text-[#9A4A35]" />
+                  <p className="font-display mt-2 text-sm font-semibold">
+                    Your hardcover book begins with your first photo
+                  </p>
+                  <p className="mt-1 text-[10px] text-[#5C4E42]">
+                    Add memories to preview your printed spreads here.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveOverlay('create-memory')}
+                    className="mt-3 rounded-xl bg-[#C05A3F] px-3.5 py-1.5 text-[10px] font-semibold text-[#FAF7F2]"
+                  >
+                    Add First Memory
+                  </button>
                 </div>
+              ) : (
+                <>
+                  {layout === 'gallery' && (
+                    <>
+                      <div className="flex flex-col justify-between p-3.5 pr-4">
+                        <div>
+                          <p className="text-[8px] font-bold uppercase tracking-[0.2em] text-[#9A4A35]">
+                            Chapter 0{spread} &bull; {photo.date}
+                          </p>
+                          <h4 className="font-display mt-2 text-sm font-semibold leading-snug">{photo.label}</h4>
+                          <p className="mt-1.5 text-[10px] italic leading-relaxed text-[#5C4E42]">
+                            &ldquo;Kept quietly from {photo.location} with a small note tucked behind it.&rdquo;
+                          </p>
+                        </div>
+                        <div className="inline-flex w-fit items-center gap-1.5 rounded-md border border-[#CBBBA4] bg-white/55 px-2 py-1 text-[8px] font-bold text-[#6E5D4F]">
+                          <Music className="h-2.5 w-2.5 text-[#9A4A35]" /> Scan Song Stamp
+                        </div>
+                      </div>
+                      <div className="p-2 pl-2.5">
+                        <img src={photo.url} alt={photo.label} className="h-full min-h-[172px] w-full rounded-md object-cover" />
+                      </div>
+                    </>
+                  )}
+
+                  {/* LAYOUT 2: TACTILE SCRAPBOOK */}
+                  {layout === 'scrapbook' && (
+                    <>
+                      <div className="flex items-center justify-center p-3 pr-3.5">
+                        <div className="relative -rotate-2 bg-white p-1.5 pb-3 shadow-md">
+                          <span className="absolute -top-1.5 left-1/2 h-2.5 w-8 -translate-x-1/2 rotate-1 bg-[#E7D8BE]/85" />
+                          <img src={photo.url} alt={photo.label} className="h-28 w-full object-cover" />
+                          <p className="font-hand mt-1 text-center text-xs">{photo.location}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col justify-between p-3.5 pl-4">
+                        <div>
+                          <span className="inline-block rounded-full border border-[#C05A3F]/40 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-[#C05A3F]">
+                            Note From Back
+                          </span>
+                          <p className="font-hand mt-2 text-base leading-snug text-[#2B2118]">
+                            &ldquo;{activeMem?.backNote || 'Saved together in our keepsake.'}&rdquo;
+                          </p>
+                        </div>
+                        <p className="text-[9px] font-semibold text-[#6E5D4F]">
+                          {spaceName || 'Our Space'} &bull; {photo.date}
+                        </p>
+                      </div>
+                    </>
+                  )}
+
+                  {/* LAYOUT 3: EDITORIAL CHRONICLE */}
+                  {layout === 'chronicle' && (
+                    <div className="col-span-2 p-2.5">
+                      <div className="flex h-full flex-col justify-between border border-[#B8A894] p-2">
+                        <img src={photo.url} alt={photo.label} className="h-24 w-full object-cover" />
+                        <div className="mt-2 grid grid-cols-2 gap-4 px-1">
+                          <div>
+                            <p className="text-[8px] font-bold uppercase tracking-widest text-[#9A4A35]">{photo.date}</p>
+                            <p className="font-display text-xs font-bold">{photo.label}</p>
+                          </div>
+                          <p className="text-[9.5px] leading-relaxed text-[#4E3F33]">
+                            Remembered in {photo.location}. Saved forever in hardcover.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -312,20 +370,62 @@ export const BookStudioScreen: React.FC = () => {
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={() => showToast('Print-ready PDF proof created!')}
+            onClick={handleExportProof}
             className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-card)] py-3 text-xs font-semibold"
           >
             <FileText className="h-4 w-4 text-[var(--accent-primary)]" /> Export PDF Proof
           </button>
           <button
             type="button"
-            onClick={() => showToast('Hardcover print preview ready!')}
+            onClick={() => {
+              if (visibleMemories.length === 0) {
+                showToast('Add at least 1 memory to preview your book order.');
+                return;
+              }
+              setOrderPreviewOpen(true);
+            }}
             className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent-primary)] py-3 text-xs font-semibold text-[var(--accent-contrast)]"
           >
             <ShoppingBag className="h-4 w-4" /> Preview Order
           </button>
         </div>
       </div>
+
+      {orderPreviewOpen && (
+        <div className="absolute inset-0 z-50 flex items-end bg-black/55 backdrop-blur-xs">
+          <div className="w-full space-y-3 rounded-t-3xl border-t border-[var(--border-token)] bg-[var(--bg-card)] p-5 pb-8">
+            <div className="flex items-center justify-between">
+              <h3 className="keepsake-heading text-xl">Hardcover Print Summary</h3>
+              <button
+                type="button"
+                onClick={() => setOrderPreviewOpen(false)}
+                className="text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-1.5 rounded-2xl border border-[var(--border-token)] bg-[var(--bg-primary)] p-3.5 text-xs">
+              <p><span className="font-semibold">Title:</span> {displayedTitle}</p>
+              <p><span className="font-semibold">Cover:</span> {cover.name} Linen</p>
+              <p><span className="font-semibold">Layout &amp; Paper:</span> {layout} &bull; {paperMeta.label}</p>
+              <p><span className="font-semibold">Length:</span> {pageCount} pages ({visibleMemories.length} memories)</p>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              Yearly hardcover printouts ship to supported regions at launch. You can export your printable proof anytime for free.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setOrderPreviewOpen(false);
+                showToast('Book configuration saved!');
+              }}
+              className="w-full rounded-2xl bg-[var(--accent-primary)] py-3 text-xs font-semibold text-[var(--accent-contrast)]"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

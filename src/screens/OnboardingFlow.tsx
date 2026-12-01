@@ -20,11 +20,13 @@ import {
 import exifr from 'exifr';
 import { InviteCelebrationOverlay } from '../components/animations/InviteCelebrationOverlay';
 import { AutoTextarea } from '../components/layout/AutoTextarea';
+import { SafeDateInput } from '../components/layout/SafeDateInput';
 import { SAMPLE_PHOTOS } from '../core/demoData';
 import { haptics } from '../core/haptics';
 import { soundEffects } from '../core/soundEffects';
 import { GenderOption } from '../core/types';
 import { useDemoStore } from '../core/useDemoStore';
+import { LegalDocModal } from './LegalDocModal';
 
 export const OnboardingFlow: React.FC = () => {
   const onboardingStep = useDemoStore((s) => s.onboardingStep);
@@ -48,6 +50,7 @@ export const OnboardingFlow: React.FC = () => {
   const [authModalOpen, setAuthModalOpen] = useState<'signup' | 'signin' | null>(null);
   const [legalAgreed, setLegalAgreed] = useState(false);
   const [legalHint, setLegalHint] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<'terms' | 'privacy' | null>(null);
   const [inviteCodeOpen, setInviteCodeOpen] = useState(false);
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [inviteCodeError, setInviteCodeError] = useState('');
@@ -182,7 +185,30 @@ export const OnboardingFlow: React.FC = () => {
               />
               <span className="text-[11px] leading-snug text-[var(--text-secondary)]">
                 I confirm I am <strong className="text-[var(--text-primary)]">18 or older</strong> and agree to the{' '}
-                <strong className="text-[var(--text-primary)]">Terms &amp; Privacy Policy</strong>.
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLegalDoc('terms');
+                  }}
+                  className="font-bold text-[var(--accent-primary)] underline underline-offset-2"
+                >
+                  Terms &amp; Conditions
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLegalDoc('privacy');
+                  }}
+                  className="font-bold text-[var(--accent-primary)] underline underline-offset-2"
+                >
+                  Privacy Policy
+                </button>
+                .
               </span>
             </label>
             {legalHint && (
@@ -357,18 +383,17 @@ export const OnboardingFlow: React.FC = () => {
                 </div>
               </div>
 
-              <label className="block">
-                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Start Date (Optional)</span>
-                <div className="relative mt-1">
-                  <Calendar className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--text-secondary)]" />
-                  <input
-                    type="date"
-                    value={relationshipStartDate}
-                    onChange={(e) => setSpaceDetails({ relationshipStartDate: e.target.value })}
-                    className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--bg-card)] py-2 pr-3 pl-9 text-xs outline-none"
-                  />
-                </div>
-              </label>
+              <div className="block">
+                <span className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
+                  {spaceType === 'duo_friends' ? 'Friendship Start Date (Optional)' : 'Relationship Start Date (Optional)'}
+                </span>
+                <SafeDateInput
+                  optional
+                  ariaLabel="Relationship start date"
+                  value={relationshipStartDate}
+                  onChange={(val) => setSpaceDetails({ relationshipStartDate: val })}
+                />
+              </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -576,7 +601,15 @@ export const OnboardingFlow: React.FC = () => {
                 <button
                   type="button"
                   disabled={inviteRevoked}
-                  onClick={() => showToast('Invite link copied!')}
+                  onClick={async () => {
+                    const link = 'https://keepsake.app/invite/KS-7H3Q-9XPA';
+                    try {
+                      await navigator.clipboard.writeText(link);
+                      showToast('Invite link copied: KS-7H3Q-9XPA');
+                    } catch {
+                      showToast('Invite code: KS-7H3Q-9XPA');
+                    }
+                  }}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-token)] bg-[var(--bg-elevated)] py-2.5 text-xs font-semibold disabled:opacity-40"
                 >
                   <Copy className="h-3.5 w-3.5" /> Copy Link
@@ -584,7 +617,27 @@ export const OnboardingFlow: React.FC = () => {
                 <button
                   type="button"
                   disabled={inviteRevoked}
-                  onClick={() => showToast('Share sheet opened')}
+                  onClick={async () => {
+                    const link = 'https://keepsake.app/invite/KS-7H3Q-9XPA';
+                    if (navigator.share) {
+                      try {
+                        await navigator.share({
+                          title: 'Join my private Keepsake space',
+                          text: 'I made a private Keepsake space for us. Use code KS-7H3Q-9XPA:',
+                          url: link,
+                        });
+                        return;
+                      } catch {
+                        // user cancelled share sheet
+                      }
+                    }
+                    try {
+                      await navigator.clipboard.writeText(link);
+                    } catch {
+                      // ignore
+                    }
+                    showToast('Invite link ready to share!');
+                  }}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] py-2.5 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-40"
                 >
                   <Share2 className="h-3.5 w-3.5" /> Share Gift
@@ -883,6 +936,10 @@ export const OnboardingFlow: React.FC = () => {
             </motion.form>
           </motion.div>
         )}
+      </AnimatePresence>
+      {/* Legal Document Modal */}
+      <AnimatePresence>
+        {legalDoc && <LegalDocModal doc={legalDoc} onClose={() => setLegalDoc(null)} />}
       </AnimatePresence>
     </div>
   );

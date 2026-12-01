@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { ScratchCardCanvas } from '../components/animations/ScratchCardCanvas';
 import { AutoTextarea } from '../components/layout/AutoTextarea';
+import { SafeDateInput } from '../components/layout/SafeDateInput';
 import { haptics } from '../core/haptics';
 import { mixtapeAudio } from '../core/mixtapeAudio';
 import { useDemoStore } from '../core/useDemoStore';
@@ -862,16 +863,13 @@ export const PlayAndLettersScreen: React.FC = () => {
             </div>
 
             {composerOpen === 'letters' && isCapsuleLock && (
-              <div className="rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--bg-elevated)]/70 px-3 py-2">
-                <label className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-semibold text-[var(--text-secondary)]">Open on</span>
-                  <input
-                    type="date"
-                    value={textC || '2027-10-15'}
-                    onChange={(e) => setTextC(e.target.value)}
-                    className="rounded-lg border border-[var(--border-token)] bg-[var(--bg-card)] px-2.5 py-1 text-xs outline-none"
-                  />
-                </label>
+              <div className="space-y-1.5 rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--bg-elevated)]/70 px-3 py-2.5">
+                <span className="block text-xs font-semibold text-[var(--text-secondary)]">Open on</span>
+                <SafeDateInput
+                  ariaLabel="Capsule unlock date"
+                  value={textC || '2027-10-15'}
+                  onChange={setTextC}
+                />
               </div>
             )}
 

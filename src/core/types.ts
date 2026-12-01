@@ -35,7 +35,10 @@ export type ActiveOverlay =
   | 'calendar-sync'
   | 'ai-search'
   | 'feedback-survey'
-  | 'install-pwa';
+  | 'install-pwa'
+  | 'spaces-hub'
+  | 'legal-terms'
+  | 'legal-privacy';
 
 export type GenderOption = 'female' | 'male' | 'other' | 'unspecified';
 
@@ -185,4 +188,21 @@ export interface ArchivedSpace {
   memoryCount: number;
   coverQuote: string;
   highlights: Array<{ title: string; date: string; note: string }>;
+}
+
+export interface SavedSpace {
+  id: string;
+  spaceName: string;
+  spaceType: SpaceType;
+  relationshipStartDate: string;
+  spaceStatus: 'active' | 'partner_left';
+  memories: MemoryItem[];
+  letters: LetterItem[];
+  countdowns: CountdownItem[];
+  quizzes: QuizItem[];
+  capsules: TimeCapsuleItem[];
+  bucketList: BucketListItem[];
+  mixtape: MixtapeSong[];
+  calendarEvents: SyncedCalendarEvent[];
+  createdAt: number;
 }
